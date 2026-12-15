@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     )
 
     nanogpt_api_key: str = ""
-    nanogpt_base_url: str = "https://api.nanogpt.com/v1"
+    nanogpt_base_url: str = "https://nano-gpt.com/api/v1"
     nanogpt_model: str = ""
 
     chroma_persist_dir: Path = Path("./vector_db")
