@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101522">
+  <title>NanoGPT RAG Studio</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0d1220;--panel:#151d2d;--panel2:#1b2639;--line:#2a3850;--text:#edf2fb;--muted:#9baac0;--accent:#8b9cff;--accent2:#6de0c0;--danger:#ff8793}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#1b2942 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+    .shell{max-width:1180px;margin:auto;padding:36px 24px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:28px}.eyebrow{color:var(--accent2);font-size:12px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}.top h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.04em;margin:5px 0}.sub{color:var(--muted);margin:0}.status{border:1px solid var(--line);border-radius:99px;padding:7px 12px;color:var(--muted);font-size:12px;white-space:nowrap}.status:before{content:"";display:inline-block;width:7px;height:7px;background:var(--accent2);border-radius:50%;margin-right:8px}
+    .layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}.panel{background:linear-gradient(160deg,rgba(27,38,57,.96),rgba(18,26,41,.98));border:1px solid var(--line);border-radius:18px;padding:21px;box-shadow:0 18px 55px #0002}.panel h2{font-size:17px;margin:0 0 5px}.hint{color:var(--muted);font-size:13px;margin:0 0 18px}
+    .drop{display:block;border:1px dashed #526482;border-radius:13px;padding:23px 15px;text-align:center;background:#111a2a;cursor:pointer;transition:.2s}.drop:hover{border-color:var(--accent);background:#18243a}.drop strong{display:block;margin-bottom:5px}.drop span{font-size:12px;color:var(--muted)}input[type=file]{display:none}
+    button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;font-weight:700;transition:.15s}button:disabled{opacity:.5;cursor:wait}.primary{background:var(--accent);color:#101522}.primary:hover{filter:brightness(1.08)}.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}.danger{background:transparent;color:var(--danger);padding:5px 8px;font-size:12px}
+    .upload-row{display:flex;gap:10px;align-items:center;margin-top:12px}.filename{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.section-head{display:flex;align-items:center;justify-content:space-between;margin:25px 0 12px}.section-head h3{font-size:13px;margin:0;color:#cbd6e7}.count{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:2px 8px}.docs{display:grid;gap:8px}.doc{display:flex;align-items:center;gap:9px;padding:10px 11px;background:#111a2a;border:1px solid #24334a;border-radius:10px;min-width:0}.doc-icon{color:var(--accent2)}.doc-name{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}.empty{font-size:13px;color:var(--muted);padding:12px 2px}
+    .chat{min-height:680px;display:flex;flex-direction:column}.chat-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--line)}.chat-head p{font-size:12px;color:var(--muted);margin:3px 0 0}.messages{flex:1;display:flex;flex-direction:column;gap:15px;padding:20px 2px;min-height:420px;max-height:620px;overflow:auto}.welcome{margin:auto;text-align:center;max-width:430px;padding:35px 15px}.welcome .orb{width:54px;height:54px;margin:0 auto 16px;border-radius:17px;background:linear-gradient(135deg,#8b9cff,#6de0c0);display:grid;place-items:center;color:#101522;font-size:25px;font-weight:900}.welcome h3{font-size:20px;margin:0 0 7px}.welcome p{font-size:13px;color:var(--muted);margin:0}.message{max-width:88%;padding:13px 15px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}.message.user{align-self:flex-end;background:#34466a;border:1px solid #50658d}.message.assistant{align-self:flex-start;background:#111a2a;border:1px solid #2a3850}.message-label{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent2);font-weight:800;margin-bottom:5px}.sources{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}.source{margin-top:5px}.composer{border-top:1px solid var(--line);padding-top:16px}.compose-row{display:flex;gap:10px;align-items:flex-end}.compose-row textarea{flex:1;resize:vertical;min-height:48px;max-height:150px;background:#101827;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:13px;font:inherit;outline:none}.compose-row textarea:focus{border-color:var(--accent)}.compose-note{font-size:11px;color:var(--muted);margin:8px 2px 0}.notice{font-size:12px;min-height:18px;margin-top:10px;color:var(--muted)}.notice.error{color:var(--danger)}.notice.success{color:var(--accent2)}
+    @media(max-width:820px){.layout{grid-template-columns:1fr}.chat{min-height:570px}.messages{min-height:330px}.top{align-items:flex-start;flex-direction:column}.status{align-self:flex-start}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div><div class="eyebrow">Retrieval augmented generation</div><h1>NanoGPT RAG Studio</h1><p class="sub">Upload your knowledge. Ask questions grounded in your documents.</p></div>
+      <div class="status" id="apiStatus">Checking API</div>
+    </header>
+    <div class="layout">
+      <aside class="panel">
+        <h2>Knowledge base</h2><p class="hint">Add PDF or TXT files to make them searchable.</p>
+        <label class="drop" for="fileInput"><strong>＋ Choose a document</strong><span>PDF or TXT · max upload size is configured by the server</span></label>
+        <input id="fileInput" type="file" accept=".pdf,.txt,application/pdf,text/plain">
+        <div class="upload-row"><span class="filename" id="fileName">No file selected</span><button class="primary" id="uploadBtn" disabled>Upload</button></div>
+        <div class="notice" id="uploadNotice" role="status"></div>
+        <div class="section-head"><h3>Indexed documents</h3><span class="count" id="docCount">0 files</span></div>
+        <div class="docs" id="documents"><div class="empty">Loading documents…</div></div>
+        <button class="secondary" id="refreshBtn" style="width:100%;margin-top:13px">Refresh list</button>
+      </aside>
+      <section class="panel chat">
+        <div class="chat-head"><div><h2>Ask your documents</h2><p>Answers include the retrieved source references.</p></div><button class="secondary" id="clearBtn">Clear chat</button></div>
+        <div class="messages" id="messages" aria-live="polite">
+          <div class="welcome" id="welcome"><div class="orb">✳</div><h3>Your documents, ready to explore</h3><p>Upload a document, then ask a question. The assistant will search your indexed content before answering.</p></div>
+        </div>
+        <form class="composer" id="chatForm">
+          <div class="compose-row"><textarea id="question" rows="1" placeholder="Ask something about your documents…" required maxlength="10000"></textarea><button class="primary" id="sendBtn" type="submit">Send ↗</button></div>
+          <p class="compose-note">Enter to send · Shift + Enter for a new line</p>
+          <div class="notice" id="chatNotice" role="status"></div>
+        </form>
+      </section>
+    </div>
+  </main>
+<script>
+const $ = (id) => document.getElementById(id);
+const fileInput = $("fileInput");
+let selectedFile = null;
+let busy = false;
+
+function notice(id, message, type = "") {
+  const el = $(id); el.textContent = message; el.className = "notice" + (type ? " " + type : "");
+}
+function addMessage(role, content, sources = []) {
+  $("welcome")?.remove();
+  const item = document.createElement("article");
+  item.className = "message " + role;
+  const label = document.createElement("div"); label.className = "message-label";
+  label.textContent = role === "user" ? "You" : "RAG assistant";
+  const body = document.createElement("div"); body.textContent = content;
+  item.append(label, body);
+  if (sources.length) {
+    const sourceBox = document.createElement("div"); sourceBox.className = "sources";
+    const title = document.createElement("strong"); title.textContent = "Retrieved sources";
+    sourceBox.append(title);
+    sources.forEach((source, index) => {
+      const line = document.createElement("div"); line.className = "source";
+      const page = source.page == null ? "" : " · page " + source.page;
+      line.textContent = (index + 1) + ". " + (source.source || "Unknown file") + page;
+      sourceBox.append(line);
+    });
+    item.append(sourceBox);
+  }
+  $("messages").append(item); $("messages").scrollTop = $("messages").scrollHeight;
+  return item;
+}
+async function api(path, options = {}) {
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = data.detail;
+    throw new Error(typeof detail === "string" ? detail : "Request failed (" + response.status + ")");
+  }
+  return data;
+}
+async function refreshDocuments() {
+  try {
+    const data = await api("/documents");
+    const docs = data.documents || [];
+    $("docCount").textContent = docs.length + (docs.length === 1 ? " file" : " files");
+    const container = $("documents"); container.replaceChildren();
+    if (!docs.length) {
+      const empty = document.createElement("div"); empty.className = "empty"; empty.textContent = "No documents yet. Upload a PDF or TXT file above."; container.append(empty); return;
+    }
+    docs.forEach(name => {
+      const row = document.createElement("div"); row.className = "doc";
+      const icon = document.createElement("span"); icon.className = "doc-icon"; icon.textContent = "▤";
+      const label = document.createElement("span"); label.className = "doc-name"; label.textContent = name; label.title = name;
+      const remove = document.createElement("button"); remove.className = "danger"; remove.textContent = "Remove"; remove.setAttribute("aria-label", "Remove " + name);
+      remove.addEventListener("click", async () => {
+        if (!confirm("Remove " + name + " from the knowledge base?")) return;
+        remove.disabled = true;
+        try { await api("/documents/" + encodeURIComponent(name), {method:"DELETE"}); await refreshDocuments(); notice("uploadNotice", "Document removed.", "success"); }
+        catch (error) { notice("uploadNotice", error.message, "error"); remove.disabled = false; }
+      });
+      row.append(icon, label, remove); container.append(row);
+    });
+  } catch (error) { $("documents").textContent = "Could not load documents: " + error.message; }
+}
+async function checkHealth() {
+  try { await api("/health"); $("apiStatus").textContent = "API connected"; }
+  catch { $("apiStatus").textContent = "API unavailable"; $("apiStatus").style.color = "var(--danger)"; }
+}
+fileInput.addEventListener("change", () => {
+  selectedFile = fileInput.files[0] || null;
+  $("fileName").textContent = selectedFile ? selectedFile.name : "No file selected";
+  $("uploadBtn").disabled = !selectedFile;
+  notice("uploadNotice", "");
+});
+$("uploadBtn").addEventListener("click", async () => {
+  if (!selectedFile) return;
+  const button = $("uploadBtn"); button.disabled = true; button.textContent = "Uploading…";
+  notice("uploadNotice", "Uploading and indexing document. The first embedding run may take a little longer.");
+  const form = new FormData(); form.append("file", selectedFile);
+  try {
+    const result = await api("/documents", {method:"POST", body:form});
+    notice("uploadNotice", result.filename + " indexed (" + result.chunks_indexed + " chunks).", "success");
+    selectedFile = null; fileInput.value = ""; $("fileName").textContent = "No file selected"; await refreshDocuments();
+  } catch (error) { notice("uploadNotice", error.message, "error"); }
+  finally { button.textContent = "Upload"; button.disabled = !selectedFile; }
+});
+$("refreshBtn").addEventListener("click", refreshDocuments);
+$("clearBtn").addEventListener("click", () => {
+  $("messages").replaceChildren();
+  const welcome = document.createElement("div"); welcome.id = "welcome"; welcome.className = "welcome";
+  const orb = document.createElement("div"); orb.className = "orb"; orb.textContent = "✳";
+  const heading = document.createElement("h3"); heading.textContent = "Your documents, ready to explore";
+  const paragraph = document.createElement("p"); paragraph.textContent = "Upload a document, then ask a question. The assistant will search your indexed content before answering.";
+  welcome.append(orb, heading, paragraph); $("messages").append(welcome); notice("chatNotice", "");
+});
+$("chatForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const question = $("question").value.trim();
+  if (!question || busy) return;
+  busy = true; $("sendBtn").disabled = true; $("question").disabled = true;
+  addMessage("user", question); $("question").value = ""; notice("chatNotice", "Searching documents and generating an answer…");
+  const pending = addMessage("assistant", "Thinking…");
+  try {
+    const result = await api("/query", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({question})});
+    pending.remove(); addMessage("assistant", result.answer || "No answer was returned.", result.sources || []);
+    notice("chatNotice", "");
+  } catch (error) {
+    pending.remove(); addMessage("assistant", "I couldn't complete that request: " + error.message);
+    notice("chatNotice", error.message, "error");
+  } finally { busy = false; $("sendBtn").disabled = false; $("question").disabled = false; $("question").focus(); }
+});
+$("question").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("chatForm").requestSubmit(); }
+});
+checkHealth(); refreshDocuments();
+</script>
+</body>
+</html>
