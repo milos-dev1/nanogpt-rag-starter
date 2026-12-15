@@ -1,20 +1,21 @@
 # NanoGPT RAG Starter
 
-A small, practical Retrieval-Augmented Generation (RAG) API using **NanoGPT** for chat completions, local Sentence Transformers embeddings, and ChromaDB for vector search.
+A small, practical Retrieval-Augmented Generation (RAG) application using **NanoGPT** for chat completions, local Sentence Transformers embeddings, and ChromaDB for vector search. It includes both a FastAPI backend and a browser-based interface.
 
 ## What it does
 
-1. Upload PDF or TXT documents.
+1. Upload PDF or TXT documents through the web interface or API.
 2. Extract text and split it into overlapping chunks.
 3. Embed chunks locally with Sentence Transformers.
 4. Store vectors and metadata in ChromaDB.
-5. Retrieve relevant chunks for a question.
-6. Send the retrieved context to NanoGPT and return an answer with source references.
+5. Ask questions in the browser and retrieve relevant passages.
+6. Send retrieved context to NanoGPT and display answers with source references.
 
 ## Stack
 
 - Python 3.11+
 - FastAPI + Uvicorn
+- HTML, CSS, and vanilla JavaScript web interface
 - NanoGPT OpenAI-compatible chat completions API
 - Sentence Transformers (local embeddings)
 - ChromaDB (persistent local vector store)
@@ -29,18 +30,28 @@ pip install -r requirements.txt
 cp .env.example .env             # Windows: copy .env.example .env
 ```
 
-Edit `.env` and set your NanoGPT API key, base URL, and model. Then start the API:
+Edit `.env` and set your NanoGPT API key, base URL, and model. Then start the application:
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-Open the interactive API docs at http://127.0.0.1:8000/docs.
+Open **http://127.0.0.1:8000** for the web interface.
+
+- Upload PDF or TXT files from the Knowledge Base panel.
+- Wait for indexing to finish.
+- Ask questions in the chat panel; answers show the retrieved source filenames and page numbers.
+- Remove documents from the indexed collection using the Remove control.
+
+The interactive API documentation remains available at http://127.0.0.1:8000/docs.
 
 ## API
 
+- `GET /` — browser-based document upload and chat interface
 - `GET /health` — service status
 - `POST /documents` — upload a PDF or TXT file (multipart field: `file`)
+- `GET /documents` — list indexed source filenames
+- `DELETE /documents/{filename}` — remove a source and its indexed chunks
 - `POST /query` — ask a question (JSON: `{"question":"...","top_k":4}`)
 
 Example query:
@@ -51,7 +62,7 @@ curl -X POST http://127.0.0.1:8000/query \
   -d '{"question":"What does the document say about deployment?","top_k":4}'
 ```
 
-The query response includes the generated answer and the retrieved source chunks.
+The query response includes the generated answer and retrieved source metadata.
 
 ## Configuration
 
@@ -62,7 +73,8 @@ See `.env.example`. The NanoGPT endpoint is configurable because account-specifi
 - Embeddings run locally; no separate embedding API key is needed.
 - ChromaDB persists data in `CHROMA_PERSIST_DIR`.
 - Uploaded files are stored under `UPLOAD_DIR`; do not commit private documents.
-- This starter is intentionally minimal. Add authentication, upload limits, malware scanning, tenant isolation, and production observability before exposing it publicly.
+- The web interface is served by FastAPI from `app/static/index.html`; it requires no separate frontend build or Node.js installation.
+- This starter is intended for local development. Add authentication, upload limits, malware scanning, tenant isolation, and production observability before exposing it publicly.
 - Never commit your real `.env` file or API keys.
 
 ## Project layout
@@ -77,6 +89,7 @@ app/
     ingestion.py
     pipeline.py
     retriever.py
+  static/index.html
   config.py
   main.py
 tests/
