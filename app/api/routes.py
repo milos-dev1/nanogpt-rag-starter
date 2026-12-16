@@ -196,6 +196,8 @@ async def query_documents(request: QueryRequest):
         if request.conversation_id:
             append_exchange(request.conversation_id, question, result["answer"], result["sources"])
         return result
+    except HTTPException:
+        raise
     except GenerationError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:
@@ -215,6 +217,8 @@ async def stream_query_documents(request: QueryRequest):
     try:
         history = _request_history(request)
         matches = search(_retrieval_query(question, history), top_k=request.top_k)
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Document search failed: {exc}") from exc
 
