@@ -64,6 +64,7 @@ def test_search_and_document_operations_are_user_scoped(monkeypatch):
     results = retriever.search("question", user_id="user-a")
     assert results[0]["text"] == "private passage"
     assert collection.query_args["where"] == {"user_id": "user-a"}
+    assert collection.get_args[0]["where"] == {"user_id": "user-a"}
 
     assert retriever.list_sources("user-a") == ["private.txt"]
     assert collection.get_args[-1]["where"] == {"user_id": "user-a"}
