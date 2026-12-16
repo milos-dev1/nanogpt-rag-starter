@@ -101,8 +101,13 @@ async def stream_answer(question: str, context: str) -> AsyncIterator[str]:
                         choices = event.get("choices") or []
                         if not choices:
                             continue
-                        delta = choices[0].get("delta") or {}
+                        choice = choices[0]
+                        delta = choice.get("delta") or {}
                         token = delta.get("content")
+                        # Some OpenAI-compatible providers ignore stream=true
+                        # and return a complete message in a single SSE event.
+                        if token is None:
+                            token = (choice.get("message") or {}).get("content")
                         if isinstance(token, str) and token:
                             yield token
                     except (json.JSONDecodeError, AttributeError, TypeError, IndexError):
