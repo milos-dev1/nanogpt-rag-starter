@@ -123,9 +123,9 @@ async def stream_answer(
     except GenerationError:
         raise
     except httpx.HTTPStatusError as exc:
-        detail = exc.response.text[:500]
         raise GenerationError(
-            f"NanoGPT returned HTTP {exc.response.status_code}: {detail}"
+            f"NanoGPT returned HTTP {exc.response.status_code}. "
+            "Check the API key, model name, provider status, and server logs."
         ) from exc
     except httpx.HTTPError as exc:
         raise GenerationError(f"NanoGPT streaming request failed: {exc}") from exc
