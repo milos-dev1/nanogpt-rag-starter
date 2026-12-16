@@ -2,6 +2,8 @@
 
 A small, practical Retrieval-Augmented Generation (RAG) application using **NanoGPT** for chat completions, local Sentence Transformers embeddings, and ChromaDB for vector search. It includes both a FastAPI backend and a browser-based interface.
 
+**Learning resource:** see [docs/LEARNING_GUIDE.md](docs/LEARNING_GUIDE.md) for the step-by-step architecture, RAG lifecycle, evaluation concepts, design trade-offs, and suggested experiments.
+
 ## What it does
 
 1. Upload PDF or TXT documents through the web interface or API.
