@@ -23,7 +23,7 @@ router = APIRouter()
 
 class AuthRequest(BaseModel):
     email: str = Field(min_length=5, max_length=254)
-    password: str = Field(min_length=1, max_length=128)
+    password: str = Field(min_length=10, max_length=128)
 
 
 class ChatMessage(BaseModel):
