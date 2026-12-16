@@ -4,13 +4,17 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
+from starlette.middleware.sessions import SessionMiddleware
 
 from app.api.routes import router
+from app.auth_store import init_auth_db
 from app.chat_store import init_db
+from app.config import settings
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    init_auth_db()
     init_db()
     yield
 
@@ -18,18 +22,24 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="NanoGPT RAG Starter",
     description=(
-        "Upload PDF/TXT documents and ask questions using retrieval-augmented "
-        "generation powered by NanoGPT."
+        "Multi-user RAG application with private accounts, documents, and conversations."
     ),
-    version="0.3.0",
+    version="0.4.0",
     lifespan=lifespan,
 )
 
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.session_secret_key,
+    session_cookie="nanogpt_session",
+    same_site="lax",
+    https_only=settings.session_cookie_secure,
+    max_age=60 * 60 * 24 * 7,
+)
 app.include_router(router)
 
 
 @app.get("/", include_in_schema=False)
 async def web_interface():
-    """Serve the browser-based document manager and chat interface."""
     index_file = Path(__file__).parent / "static" / "index.html"
     return FileResponse(index_file)
