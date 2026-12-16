@@ -1,4 +1,4 @@
-"""ChromaDB persistence and per-user similarity search."""
+"""ChromaDB persistence, account-scoped search, and document inspection."""
 from functools import lru_cache
 from uuid import uuid4
 
@@ -79,6 +79,58 @@ def list_sources(user_id: str) -> list[str]:
         if item and item.get("source")
     }
     return sorted(names)
+
+
+def get_source_chunks(
+    filename: str, user_id: str, limit: int = 50, offset: int = 0
+) -> dict:
+    """Return a paginated, account-scoped preview of indexed chunks."""
+    if not user_id:
+        raise ValueError("A user scope is required for document inspection.")
+    if limit < 1 or limit > 100:
+        raise ValueError("limit must be between 1 and 100")
+    if offset < 0:
+        raise ValueError("offset must not be negative")
+
+    collection = get_collection()
+    where = {"$and": [{"source": filename}, {"user_id": user_id}]}
+    all_records = collection.get(where=where, include=["metadatas"])
+    metadatas = all_records.get("metadatas") or []
+    total = len(metadatas)
+    if total == 0:
+        return {"filename": filename, "total_chunks": 0, "pages": [], "chunks": []}
+
+    result = collection.get(
+        where=where,
+        limit=limit,
+        offset=offset,
+        include=["documents", "metadatas"],
+    )
+    chunks = []
+    for document, metadata in zip(
+        result.get("documents") or [], result.get("metadatas") or []
+    ):
+        metadata = metadata or {}
+        chunks.append({
+            "page": metadata.get("page"),
+            "chunk": metadata.get("chunk"),
+            "text": document or "",
+        })
+    chunks.sort(key=lambda item: (
+        item["page"] if item["page"] is not None else 0,
+        item["chunk"] if item["chunk"] is not None else 0,
+    ))
+    pages = sorted({
+        item.get("page") for item in metadatas if item and item.get("page") is not None
+    })
+    return {
+        "filename": filename,
+        "total_chunks": total,
+        "pages": pages,
+        "chunks": chunks,
+        "limit": limit,
+        "offset": offset,
+    }
 
 
 def delete_source(filename: str, user_id: str) -> int:
