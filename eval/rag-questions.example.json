@@ -1,0 +1,7 @@
+[
+  {
+    "question": "What is the refund period?",
+    "expected_answer": "Customers may request a refund within 30 days.",
+    "expected_sources": ["policy.pdf"]
+  }
+]
