@@ -12,3 +12,5 @@ uploads/
 *.log
 .DS_Store
 data/
+# Keep real evaluation questions private; commit only the example template.
+eval/questions.json
