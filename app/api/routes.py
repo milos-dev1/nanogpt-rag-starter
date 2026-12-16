@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.config import settings
+from app.chat_store import append_exchange, create_conversation, delete_conversation, get_conversation, list_conversations
 from app.rag.generator import GenerationError, stream_answer
 from app.rag.ingestion import SUPPORTED_EXTENSIONS, prepare_chunks
 from app.rag.pipeline import answer_question
@@ -22,10 +23,15 @@ class ChatMessage(BaseModel):
     content: str = Field(min_length=1, max_length=4_000)
 
 
+class ConversationCreateRequest(BaseModel):
+    title: str = Field(default="New chat", max_length=80)
+
+
 class QueryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=10_000)
     top_k: int | None = Field(default=None, ge=1, le=20)
     history: list[ChatMessage] = Field(default_factory=list, max_length=12)
+    conversation_id: str | None = Field(default=None, min_length=36, max_length=36)
 
 
 def _history_payload(history: list[ChatMessage]) -> list[dict[str, str]]:
@@ -63,6 +69,41 @@ def _source_metadata(matches: list[dict]) -> list[dict]:
             "distance": match["distance"],
         })
     return sources
+
+
+@router.get("/conversations")
+async def get_conversations():
+    return {"conversations": list_conversations()}
+
+
+@router.post("/conversations")
+async def new_conversation(request: ConversationCreateRequest):
+    return create_conversation(request.title)
+
+
+@router.get("/conversations/{conversation_id}")
+async def read_conversation(conversation_id: str):
+    conversation = get_conversation(conversation_id)
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return conversation
+
+
+@router.delete("/conversations/{conversation_id}")
+async def remove_conversation(conversation_id: str):
+    if not delete_conversation(conversation_id):
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return {"conversation_id": conversation_id, "deleted": True}
+
+
+def _request_history(request: QueryRequest) -> list[dict[str, str]]:
+    if request.conversation_id:
+        conversation = get_conversation(request.conversation_id)
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+        stored = [ChatMessage(role=item["role"], content=item["content"]) for item in conversation["messages"][-12:]]
+        return _history_payload(stored)
+    return _history_payload(request.history)
 
 
 @router.get("/health")
@@ -150,9 +191,11 @@ async def query_documents(request: QueryRequest):
         raise HTTPException(status_code=422, detail="Question cannot be blank.")
 
     try:
-        return await answer_question(
-            question, top_k=request.top_k, history=_history_payload(request.history)
-        )
+        history = _request_history(request)
+        result = await answer_question(question, top_k=request.top_k, history=history)
+        if request.conversation_id:
+            append_exchange(request.conversation_id, question, result["answer"], result["sources"])
+        return result
     except GenerationError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:
@@ -170,7 +213,7 @@ async def stream_query_documents(request: QueryRequest):
         raise HTTPException(status_code=422, detail="Question cannot be blank.")
 
     try:
-        history = _history_payload(request.history)
+        history = _request_history(request)
         matches = search(_retrieval_query(question, history), top_k=request.top_k)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Document search failed: {exc}") from exc
