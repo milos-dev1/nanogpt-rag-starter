@@ -130,6 +130,50 @@ Hybrid retrieval is enabled by default and requires no additional package. To op
 
 The CrossEncoder model is downloaded the first time a query uses it and runs on CPU. The first reranked query can therefore be slower, and model files require additional disk space and RAM. Keep `RERANKER_ENABLED=false` on smaller machines until you want to test the quality/latency trade-off. Changing retrieval settings does not require re-uploading documents.
 
+## End-to-end RAG evaluation
+
+Retrieval metrics alone do not tell you whether the generated answer is correct or grounded. The second benchmark runs the complete retrieval + NanoGPT generation pipeline and exports the generated answer beside a human-written reference answer.
+
+Copy `eval/rag-questions.example.json` to `eval/rag-questions.json`, then replace the sample with questions whose expected answers and source filenames you have verified:
+
+    cp eval/rag-questions.example.json eval/rag-questions.json
+
+Run it using your account UUID:
+
+    python scripts/evaluate_rag.py \
+      --user-id YOUR_ACCOUNT_UUID \
+      --dataset eval/rag-questions.json \
+      --top-k 4 \
+      --output eval/rag-report.json
+
+The report includes generated answers, expected answers, retrieved sources, source Hit Rate@k / MRR@k, and empty human-review fields for correctness, faithfulness, and relevance (each rated 1–5). **Answer quality is deliberately not assigned an automatic score**: review those fields against the original documents. The script makes real NanoGPT generation calls and may incur API usage charges. Keep private datasets and generated reports out of Git.
+
+## Docker deployment
+
+For a persistent single-host Docker deployment:
+
+1. Copy `.env.example` to `.env` and set the NanoGPT API key/model and a strong `SESSION_SECRET_KEY`.
+2. Build and start the service:
+
+       docker compose up --build -d
+
+3. Check readiness and logs:
+
+       curl http://127.0.0.1:8000/health/ready
+       docker compose logs -f rag
+
+4. Stop the service without deleting stored data:
+
+       docker compose down
+
+Docker Compose persists ChromaDB, uploads, and SQLite data in named volumes. The port is bound to localhost by default. Put a correctly configured HTTPS reverse proxy in front before allowing remote access, set `SESSION_COOKIE_SECURE=true`, and follow the security checklist below. Back up the three volumes regularly; `docker compose down -v` deletes them.
+
+The container runs as an unprivileged user. The readiness endpoint checks that the vector store can be opened; `/health` is a lightweight liveness endpoint.
+
+## Continuous integration
+
+GitHub Actions runs the pytest suite on pushes to `main` and pull requests targeting `main`. The workflow installs the pinned dependency ranges from `requirements.txt` and runs `pytest -q`. A green CI run is the minimum regression gate; it does not replace testing the application with your own NanoGPT credentials, real PDFs, and persistent data.
+
 ## Authentication and account isolation
 
 The browser uses a signed session cookie named `nanogpt_session`. Passwords are hashed with Argon2; plain-text passwords are never stored. Conversation records are owned by a user ID, uploaded files are stored in a user-specific directory, and every ChromaDB insert/search/list/delete operation applies the current user ID as a metadata filter. Protected APIs return HTTP 401 when no valid session is present.
@@ -152,7 +196,7 @@ See `.env.example`. The NanoGPT endpoint is configurable because account-specifi
 - Saved conversations are stored in SQLite at `CONVERSATION_DB_PATH`; the default `data/` directory is ignored by Git.
 - The web interface is served by FastAPI from `app/static/index.html`; it requires no separate frontend build or Node.js installation.
 - This starter is intended for local development. Add email verification, password reset, login throttling, malware scanning, account lifecycle controls, and production observability before exposing it publicly.
-- Never commit your real `.env` file or API keys.
+- Never commit your real `.env` file or API keys.\n- The current app is a single-instance starter: in-memory reranker caching and local SQLite/Chroma storage are not a distributed multi-replica architecture.\n- Rate limiting, email verification, password reset, audit logging, malware scanning, and a production secrets manager remain deployment hardening tasks.
 
 ## Project layout
 
