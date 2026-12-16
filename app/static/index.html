@@ -32,12 +32,12 @@
         <div class="notice" id="uploadNotice" role="status"></div>
         <div class="section-head"><h3>Indexed documents</h3><span class="count" id="docCount">0 files</span></div>
         <div class="docs" id="documents"><div class="empty">Loading documents…</div></div>
-        <div class="section-head"><h3>Saved conversations</h3><button class="secondary" id="newChatBtn" style="padding:5px 9px;font-size:11px">＋ New chat</button></div>
+        <div class="section-head"><h3>Saved conversations</h3></div>
         <div class="docs" id="conversations"><div class="empty">Loading chats…</div></div>
         <button class="secondary" id="refreshBtn" style="width:100%;margin-top:13px">Refresh list</button>
       </aside>
       <section class="panel chat">
-        <div class="chat-head"><div><h2>Ask your documents</h2><p>Answers include the retrieved source references.</p></div><button class="secondary" id="clearBtn">Clear chat</button></div>
+        <div class="chat-head"><div><h2>Ask your documents</h2><p>Answers include the retrieved source references.</p></div><button class="secondary" id="clearBtn">New chat</button></div>
         <div class="messages" id="messages" aria-live="polite">
           <div class="welcome" id="welcome"><div class="orb">✳</div><h3>Your documents, ready to explore</h3><p>Upload a document, then ask a question. The assistant will search your indexed content before answering.</p></div>
         </div>
@@ -149,7 +149,6 @@ function startNewChat() {
   refreshConversations();
 }
 $("clearBtn").addEventListener("click", startNewChat);
-$("newChatBtn").addEventListener("click", startNewChat);
 async function refreshConversations() {
   try {
     const data = await api("/conversations");
