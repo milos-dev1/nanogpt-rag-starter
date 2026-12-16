@@ -81,8 +81,8 @@ def main() -> int:
     parser.add_argument("--top-k", type=int, default=4)
     args = parser.parse_args()
 
-    if args.top_k < 1 or args.top_k > 100:
-        parser.error("--top-k must be between 1 and 100.")
+    if args.top_k < 1 or args.top_k > 20:
+        parser.error("--top-k must be between 1 and 20.")
     if not args.dataset.is_file():
         parser.error(f"Dataset not found: {args.dataset}")
 
