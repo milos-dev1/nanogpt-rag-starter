@@ -127,6 +127,59 @@ def search(query: str, top_k: int | None = None, user_id: str | None = None) -> 
     return reranked[:count]
 
 
+
+def replace_source(records: list[dict], user_id: str, filename: str) -> int:
+    """Index a new version before removing the previous version of that source.
+
+    If embedding or insertion fails, the old source remains searchable. This is
+    a small best-effort replacement workflow; ChromaDB does not provide a
+    cross-operation transaction spanning add and delete.
+    """
+    if not records:
+        raise ValueError("At least one chunk is required to replace a source.")
+
+    collection = get_collection()
+    texts = [record["text"] for record in records]
+    embeddings = embed_texts(texts)
+    new_ids = [str(uuid4()) for _ in records]
+    metadatas = []
+    for record in records:
+        metadata = dict(record["metadata"])
+        metadata["user_id"] = user_id
+        metadatas.append(metadata)
+
+    # Add the replacement first. Do not delete the old chunks until this works.
+    collection.add(
+        ids=new_ids,
+        documents=texts,
+        metadatas=metadatas,
+        embeddings=embeddings,
+    )
+
+    try:
+        existing = collection.get(
+            where={"$and": [{"source": filename}, {"user_id": user_id}]},
+            include=[],
+        )
+        stale_ids = [
+            record_id for record_id in (existing.get("ids") or [])
+            if record_id not in set(new_ids)
+        ]
+        if stale_ids:
+            collection.delete(ids=stale_ids)
+    except Exception:
+        # Best-effort rollback: leave the previous source intact if cleanup fails.
+        try:
+            collection.delete(ids=new_ids)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception(
+                "Could not roll back newly inserted chunks for %s", filename
+            )
+        raise
+
+    return len(new_ids)
+
 def list_sources(user_id: str) -> list[str]:
     result = get_collection().get(
         where={"user_id": user_id},
