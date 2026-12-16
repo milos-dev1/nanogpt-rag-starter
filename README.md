@@ -10,7 +10,8 @@ A small, practical Retrieval-Augmented Generation (RAG) application using **Nano
 4. Store vectors and metadata in ChromaDB.
 5. Ask questions in the browser and retrieve relevant passages.
 6. Send retrieved context and recent chat history to NanoGPT; stream answers with source references.
-7. Ask follow-up questions using conversation history.\n8. Save and reopen conversations from the browser sidebar using SQLite.
+7. Ask follow-up questions using conversation history.
+8. Save and reopen conversations from the browser sidebar using SQLite.
 
 ## Stack
 
@@ -49,14 +50,18 @@ The interactive API documentation remains available at http://127.0.0.1:8000/doc
 ## API
 
 - `GET /` — browser-based document upload and chat interface
-- `GET /health` — service status\n- `GET /conversations` — list saved conversations\n- `POST /conversations` — create a conversation (JSON: `{"title":"My chat"}`)\n- `GET /conversations/{id}` — load a conversation and its messages\n- `DELETE /conversations/{id}` — permanently delete a conversation
+- `GET /health` — service status
+- `GET /conversations` — list saved conversations
+- `POST /conversations` — create a conversation (JSON: `{"title":"My chat"}`)
+- `GET /conversations/{id}` — load a conversation and its messages
+- `DELETE /conversations/{id}` — permanently delete a conversation
 - `POST /documents` — upload a PDF or TXT file (multipart field: `file`)
 - `GET /documents` — list indexed source filenames
 - `DELETE /documents/{filename}` — remove a source and its indexed chunks
 - `POST /query` — ask a question and receive a complete JSON response (JSON: `{"question":"...","top_k":4}`)
 - `POST /query/stream` — stream answer tokens as server-sent events; the stream begins with a `sources` event and then emits `token`, `done`, or `error` events. Include `conversation_id` to load and save history automatically.
 
-Both query endpoints accept an optional `history` array of `{"role":"user"|"assistant","content":"..."}` messages. When `conversation_id` is supplied, the server loads the recent stored messages and saves each completed user/assistant exchange. Requests without a conversation ID remain compatible with the optional client-supplied `history` array. Conversations and message sources are stored in `CHAT_DATABASE_PATH` (default: `./data/conversations.sqlite3`); the browser can list, reopen, start, and delete chats. Clearing the current chat starts a new conversation; it does not delete the saved one.
+Both query endpoints accept an optional `history` array of `{"role":"user"|"assistant","content":"..."}` messages. When `conversation_id` is supplied, the server loads the recent stored messages and saves each completed user/assistant exchange. Requests without a conversation ID remain compatible with the optional client-supplied `history` array. Conversations and message sources are stored in `CONVERSATION_DB_PATH` (default: `./data/conversations.sqlite3`); the browser can list, reopen, start, and delete chats. Clearing the current chat starts a new conversation; it does not delete the saved one.
 
 Example query:
 
