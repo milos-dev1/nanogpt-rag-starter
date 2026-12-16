@@ -223,12 +223,12 @@ $("chatForm").addEventListener("submit", async event => {
     const handleEvent = block => {
       let eventName = "message";
       const dataLines = [];
-      block.split("\\n").forEach(line => {
+      block.split("\n").forEach(line => {
         if (line.startsWith("event:")) eventName = line.slice(6).trim();
         else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
       });
       if (!dataLines.length) return;
-      const raw = dataLines.join("\\n");
+      const raw = dataLines.join("\n");
       let data;
       try { data = JSON.parse(raw); } catch { data = raw; }
       if (eventName === "sources") sources = Array.isArray(data) ? data : [];
@@ -242,8 +242,8 @@ $("chatForm").addEventListener("submit", async event => {
     while (!completed) {
       const {value, done} = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, {stream:true}).replace(/\\r\\n/g, "\\n");
-      const blocks = buffer.split("\\n\\n");
+      buffer += decoder.decode(value, {stream:true}).replace(/\r\n/g, "\n");
+      const blocks = buffer.split("\n\n");
       buffer = blocks.pop() || "";
       for (const block of blocks) handleEvent(block);
     }
