@@ -1,4 +1,5 @@
 """ChromaDB persistence, account-scoped search, and document inspection."""
+import logging
 from functools import lru_cache
 from uuid import uuid4
 
@@ -21,6 +22,8 @@ def get_collection():
 
 def add_records(records: list[dict], user_id: str) -> int:
     """Embed and persist chunks tagged with their owning account."""
+    if not user_id:
+        raise ValueError("A user scope is required to add document records.")
     if not records:
         return 0
     texts = [record["text"] for record in records]
@@ -135,8 +138,12 @@ def replace_source(records: list[dict], user_id: str, filename: str) -> int:
     a small best-effort replacement workflow; ChromaDB does not provide a
     cross-operation transaction spanning add and delete.
     """
+    if not user_id:
+        raise ValueError("A user scope is required to replace a source.")
     if not records:
         raise ValueError("At least one chunk is required to replace a source.")
+    if any(record.get("metadata", {}).get("source") != filename for record in records):
+        raise ValueError("Every replacement chunk must belong to the requested source.")
 
     collection = get_collection()
     texts = [record["text"] for record in records]
@@ -161,9 +168,10 @@ def replace_source(records: list[dict], user_id: str, filename: str) -> int:
             where={"$and": [{"source": filename}, {"user_id": user_id}]},
             include=[],
         )
+        new_id_set = set(new_ids)
         stale_ids = [
             record_id for record_id in (existing.get("ids") or [])
-            if record_id not in set(new_ids)
+            if record_id not in new_id_set
         ]
         if stale_ids:
             collection.delete(ids=stale_ids)
@@ -172,7 +180,6 @@ def replace_source(records: list[dict], user_id: str, filename: str) -> int:
         try:
             collection.delete(ids=new_ids)
         except Exception:
-            import logging
             logging.getLogger(__name__).exception(
                 "Could not roll back newly inserted chunks for %s", filename
             )
@@ -181,6 +188,8 @@ def replace_source(records: list[dict], user_id: str, filename: str) -> int:
     return len(new_ids)
 
 def list_sources(user_id: str) -> list[str]:
+    if not user_id:
+        raise ValueError("A user scope is required to list document sources.")
     result = get_collection().get(
         where={"user_id": user_id},
         include=["metadatas"],
@@ -255,6 +264,8 @@ def get_source_chunks(
     }
 
 def delete_source(filename: str, user_id: str) -> int:
+    if not user_id:
+        raise ValueError("A user scope is required to delete document sources.")
     collection = get_collection()
     result = collection.get(
         where={"$and": [{"source": filename}, {"user_id": user_id}]},
