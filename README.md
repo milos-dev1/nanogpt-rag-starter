@@ -56,7 +56,7 @@ The interactive API documentation remains available at http://127.0.0.1:8000/doc
 - `POST /query` — ask a question and receive a complete JSON response (JSON: `{"question":"...","top_k":4}`)
 - `POST /query/stream` — stream answer tokens as server-sent events; the stream begins with a `sources` event and then emits `token`, `done`, or `error` events.
 
-Both query endpoints accept an optional `history` array of `{\"role\":\"user\"|\"assistant\",\"content\":\"...\"}` messages. The API limits history to 12 messages and 12,000 total characters. The browser keeps the latest six exchanges in memory; clearing the chat or refreshing the page resets it. No conversation history is persisted on the server.
+Both query endpoints accept an optional `history` array of `{"role":"user"|"assistant","content":"..."}` messages. The API limits history to 12 messages and 12,000 total characters. The browser keeps the latest six exchanges in memory; clearing the chat or refreshing the page resets it. No conversation history is persisted on the server.
 
 Example query:
 
