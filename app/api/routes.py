@@ -1,21 +1,29 @@
-"""FastAPI endpoints for document ingestion and RAG questions."""
+"""Authenticated FastAPI endpoints for document ingestion and RAG chat."""
 import json
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from app.auth_store import authenticate_user, create_user, get_user
 from app.config import settings
-from app.chat_store import append_exchange, create_conversation, delete_conversation, get_conversation, list_conversations
+from app.chat_store import (
+    append_exchange, create_conversation, delete_conversation,
+    get_conversation, list_conversations,
+)
 from app.rag.generator import GenerationError, stream_answer
 from app.rag.ingestion import SUPPORTED_EXTENSIONS, prepare_chunks
 from app.rag.pipeline import answer_question
 from app.rag.retriever import add_records, delete_source, list_sources, search
 
-
 router = APIRouter()
+
+
+class AuthRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
 
 
 class ChatMessage(BaseModel):
@@ -34,8 +42,52 @@ class QueryRequest(BaseModel):
     conversation_id: str | None = Field(default=None, min_length=36, max_length=36)
 
 
+def require_user(request: Request) -> dict:
+    user_id = request.session.get("user_id")
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Please log in to continue.")
+    user = get_user(user_id)
+    if user is None:
+        request.session.clear()
+        raise HTTPException(status_code=401, detail="Your session has expired. Please log in again.")
+    return user
+
+
+@router.post("/auth/register")
+async def register(request: Request, payload: AuthRequest):
+    if "@" not in payload.email or payload.email.startswith("@") or payload.email.endswith("@"):
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
+    try:
+        user = create_user(payload.email, payload.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    request.session.clear()
+    request.session["user_id"] = user["id"]
+    return {"user": user}
+
+
+@router.post("/auth/login")
+async def login(request: Request, payload: AuthRequest):
+    user = authenticate_user(payload.email, payload.password)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+    request.session.clear()
+    request.session["user_id"] = user["id"]
+    return {"user": user}
+
+
+@router.post("/auth/logout")
+async def logout(request: Request):
+    request.session.clear()
+    return {"logged_out": True}
+
+
+@router.get("/auth/me")
+async def auth_me(user: dict = Depends(require_user)):
+    return {"user": user}
+
+
 def _history_payload(history: list[ChatMessage]) -> list[dict[str, str]]:
-    # Keep the most recent six exchanges (12 messages) and cap total input size.
     messages = history[-12:]
     result = []
     total_chars = 0
@@ -53,8 +105,6 @@ def _retrieval_query(question: str, history: list[dict[str, str]]) -> str:
     previous_questions = [
         item["content"] for item in history if item["role"] == "user"
     ][-3:]
-    if not previous_questions:
-        return question
     return "\n".join(previous_questions + [question])[-2_000:]
 
 
@@ -71,82 +121,82 @@ def _source_metadata(matches: list[dict]) -> list[dict]:
     return sources
 
 
+@router.get("/health")
+async def health():
+    return {"status": "ok"}
+
+
 @router.get("/conversations")
-async def get_conversations():
-    return {"conversations": list_conversations()}
+async def get_conversations(user: dict = Depends(require_user)):
+    return {"conversations": list_conversations(user["id"])}
 
 
 @router.post("/conversations")
-async def new_conversation(request: ConversationCreateRequest):
-    return create_conversation(request.title)
+async def new_conversation(
+    request: ConversationCreateRequest,
+    user: dict = Depends(require_user),
+):
+    return create_conversation(request.title, user["id"])
 
 
 @router.get("/conversations/{conversation_id}")
-async def read_conversation(conversation_id: str):
-    conversation = get_conversation(conversation_id)
+async def read_conversation(
+    conversation_id: str,
+    user: dict = Depends(require_user),
+):
+    conversation = get_conversation(conversation_id, user["id"])
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return conversation
 
 
 @router.delete("/conversations/{conversation_id}")
-async def remove_conversation(conversation_id: str):
-    if not delete_conversation(conversation_id):
+async def remove_conversation(
+    conversation_id: str,
+    user: dict = Depends(require_user),
+):
+    if not delete_conversation(conversation_id, user["id"]):
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return {"conversation_id": conversation_id, "deleted": True}
 
 
-def _request_history(request: QueryRequest) -> list[dict[str, str]]:
+def _request_history(request: QueryRequest, user_id: str) -> list[dict[str, str]]:
     if request.conversation_id:
-        conversation = get_conversation(request.conversation_id)
+        conversation = get_conversation(request.conversation_id, user_id)
         if conversation is None:
             raise HTTPException(status_code=404, detail="Conversation not found.")
-        stored = [ChatMessage(role=item["role"], content=item["content"][-4_000:]) for item in conversation["messages"][-12:]]
+        stored = [
+            ChatMessage(role=item["role"], content=item["content"][-4_000:])
+            for item in conversation["messages"][-12:]
+        ]
         return _history_payload(stored)
     return _history_payload(request.history)
 
 
-@router.get("/health")
-async def health():
-    return {"status": "ok"}
-
-
 @router.post("/documents")
-async def upload_document(file: UploadFile = File(...)):
+async def upload_document(
+    file: UploadFile = File(...),
+    user: dict = Depends(require_user),
+):
     filename = Path(file.filename or "").name
     suffix = Path(filename).suffix.lower()
-
     if not filename or suffix not in SUPPORTED_EXTENSIONS:
-        raise HTTPException(
-            status_code=400,
-            detail="Only PDF and TXT files are supported.",
-        )
-
+        raise HTTPException(status_code=400, detail="Only PDF and TXT files are supported.")
     content = await file.read()
     max_bytes = settings.max_upload_mb * 1024 * 1024
     if len(content) > max_bytes:
-        raise HTTPException(
-            status_code=413,
-            detail=f"File exceeds the {settings.max_upload_mb} MB upload limit.",
-        )
+        raise HTTPException(status_code=413, detail=f"File exceeds the {settings.max_upload_mb} MB upload limit.")
     if not content:
         raise HTTPException(status_code=400, detail="The uploaded file is empty.")
-
     try:
         records = prepare_chunks(filename, content)
         if not records:
-            raise HTTPException(
-                status_code=422,
-                detail="No extractable text was found in the document.",
-            )
-
-        settings.upload_dir.mkdir(parents=True, exist_ok=True)
-        destination = settings.upload_dir / filename
-        destination.write_bytes(content)
-
-        # Re-uploading a filename replaces its previous indexed chunks.
-        delete_source(filename)
-        chunk_count = add_records(records)
+            raise HTTPException(status_code=422, detail="No extractable text was found in the document.")
+        user_upload_dir = settings.upload_dir / user["id"]
+        user_upload_dir.mkdir(parents=True, exist_ok=True)
+        (user_upload_dir / filename).write_bytes(content)
+        delete_source(filename, user["id"])
+        chunk_count = add_records(records, user["id"])
         return {
             "filename": filename,
             "chunks_indexed": chunk_count,
@@ -157,103 +207,103 @@ async def upload_document(file: UploadFile = File(...)):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Document indexing failed: {exc}",
-        ) from exc
+        raise HTTPException(status_code=500, detail=f"Document indexing failed: {exc}") from exc
     finally:
         await file.close()
 
 
 @router.get("/documents")
-async def get_documents():
-    return {"documents": list_sources()}
+async def get_documents(user: dict = Depends(require_user)):
+    return {"documents": list_sources(user["id"])}
 
 
 @router.delete("/documents/{filename}")
-async def remove_document(filename: str):
+async def remove_document(filename: str, user: dict = Depends(require_user)):
     safe_name = Path(filename).name
     if safe_name != filename:
         raise HTTPException(status_code=400, detail="Invalid filename.")
-
-    deleted = delete_source(safe_name)
+    deleted = delete_source(safe_name, user["id"])
     if deleted == 0:
         raise HTTPException(status_code=404, detail="Document not found.")
-    stored_file = settings.upload_dir / safe_name
+    stored_file = settings.upload_dir / user["id"] / safe_name
     stored_file.unlink(missing_ok=True)
     return {"filename": safe_name, "chunks_deleted": deleted}
 
 
 @router.post("/query")
-async def query_documents(request: QueryRequest):
+async def query_documents(
+    request: QueryRequest,
+    user: dict = Depends(require_user),
+):
     question = request.question.strip()
     if not question:
         raise HTTPException(status_code=422, detail="Question cannot be blank.")
-
     try:
-        history = _request_history(request)
-        result = await answer_question(question, top_k=request.top_k, history=history)
+        history = _request_history(request, user["id"])
+        result = await answer_question(
+            question, user_id=user["id"], top_k=request.top_k, history=history
+        )
         if request.conversation_id:
-            append_exchange(request.conversation_id, question, result["answer"], result["sources"])
+            append_exchange(
+                request.conversation_id, user["id"], question,
+                result["answer"], result["sources"],
+            )
         return result
     except HTTPException:
         raise
     except GenerationError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Question answering failed: {exc}",
-        ) from exc
+        raise HTTPException(status_code=500, detail=f"Question answering failed: {exc}") from exc
 
 
 @router.post("/query/stream")
-async def stream_query_documents(request: QueryRequest):
-    """Stream retrieved sources and generated answer tokens as server-sent events."""
+async def stream_query_documents(
+    request: QueryRequest,
+    user: dict = Depends(require_user),
+):
     question = request.question.strip()
     if not question:
         raise HTTPException(status_code=422, detail="Question cannot be blank.")
-
     try:
-        history = _request_history(request)
-        matches = search(_retrieval_query(question, history), top_k=request.top_k)
+        history = _request_history(request, user["id"])
+        matches = search(
+            _retrieval_query(question, history),
+            top_k=request.top_k,
+            user_id=user["id"],
+        )
     except HTTPException:
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Document search failed: {exc}") from exc
-
     sources = _source_metadata(matches)
 
     async def events():
         yield f"event: sources\ndata: {json.dumps(sources)}\n\n"
         if not matches:
-            message = (
-                "I couldn't find any indexed document content. "
-                "Upload a PDF or TXT document first."
-            )
+            message = "I couldn't find any indexed document content. Upload a PDF or TXT document first."
             yield f"event: token\ndata: {json.dumps(message)}\n\n"
             if request.conversation_id:
-                append_exchange(request.conversation_id, question, message, [])
+                append_exchange(request.conversation_id, user["id"], question, message, [])
             yield "event: done\ndata: {}\n\n"
             return
-
         context_parts = []
         for index, match in enumerate(matches, start=1):
             metadata = match["metadata"]
             source = metadata.get("source", "unknown")
             page = metadata.get("page")
             page_label = f", page {page}" if page is not None else ""
-            context_parts.append(
-                f"[Source {index}: {source}{page_label}]\n{match['text']}"
-            )
-
+            context_parts.append(f"[Source {index}: {source}{page_label}]\n{match['text']}")
         try:
             answer_parts = []
             async for token in stream_answer(question, "\n\n".join(context_parts), history):
                 answer_parts.append(token)
                 yield f"event: token\ndata: {json.dumps(token)}\n\n"
             if request.conversation_id:
-                append_exchange(request.conversation_id, question, "".join(answer_parts), sources)
+                append_exchange(
+                    request.conversation_id, user["id"], question,
+                    "".join(answer_parts), sources,
+                )
             yield "event: done\ndata: {}\n\n"
         except Exception as exc:
             yield f"event: error\ndata: {json.dumps(str(exc))}\n\n"
