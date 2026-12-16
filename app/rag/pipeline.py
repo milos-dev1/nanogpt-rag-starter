@@ -7,7 +7,11 @@ async def answer_question(
     question: str, top_k: int | None = None, history: list[dict[str, str]] | None = None
 ) -> dict:
     """Retrieve relevant passages, call NanoGPT, and return source metadata."""
-    matches = search(question, top_k=top_k)
+    prior_questions = [
+        item["content"] for item in (history or []) if item["role"] == "user"
+    ][-3:]
+    retrieval_query = "\n".join(prior_questions + [question])[-2_000:]
+    matches = search(retrieval_query, top_k=top_k)
     if not matches:
         return {
             "answer": (
