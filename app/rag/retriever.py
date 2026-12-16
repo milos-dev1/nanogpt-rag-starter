@@ -69,8 +69,8 @@ def search(query: str, top_k: int | None = None, user_id: str | None = None) -> 
     if not user_id:
         raise ValueError("A user scope is required for document search.")
     count = settings.default_top_k if top_k is None else top_k
-    if count <= 0:
-        raise ValueError("top_k must be greater than zero")
+    if count < 1 or count > 20:
+        raise ValueError("top_k must be between 1 and 20")
 
     collection = get_collection()
     collection_size = collection.count()
