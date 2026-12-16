@@ -112,6 +112,7 @@ See `.env.example`. The NanoGPT endpoint is configurable because account-specifi
 ```
 app/
   api/routes.py
+  auth_store.py
   chat_store.py
   rag/
     chunking.py
