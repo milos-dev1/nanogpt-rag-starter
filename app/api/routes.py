@@ -1,6 +1,7 @@
 """FastAPI endpoints for document ingestion and RAG questions."""
 import json
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
@@ -16,9 +17,39 @@ from app.rag.retriever import add_records, delete_source, list_sources, search
 router = APIRouter()
 
 
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4_000)
+
+
 class QueryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=10_000)
     top_k: int | None = Field(default=None, ge=1, le=20)
+    history: list[ChatMessage] = Field(default_factory=list, max_length=12)
+
+
+def _history_payload(history: list[ChatMessage]) -> list[dict[str, str]]:
+    # Keep the most recent six exchanges (12 messages) and cap total input size.
+    messages = history[-12:]
+    result = []
+    total_chars = 0
+    for message in reversed(messages):
+        content = message.content.strip()
+        if not content or total_chars + len(content) > 12_000:
+            continue
+        result.append({"role": message.role, "content": content})
+        total_chars += len(content)
+    result.reverse()
+    return result
+
+
+def _retrieval_query(question: str, history: list[dict[str, str]]) -> str:
+    previous_questions = [
+        item["content"] for item in history if item["role"] == "user"
+    ][-3:]
+    if not previous_questions:
+        return question
+    return "\\n".join(previous_questions + [question])[-2_000:]
 
 
 def _source_metadata(matches: list[dict]) -> list[dict]:
@@ -119,7 +150,7 @@ async def query_documents(request: QueryRequest):
         raise HTTPException(status_code=422, detail="Question cannot be blank.")
 
     try:
-        return await answer_question(question, top_k=request.top_k)
+        return await answer_question(\n            question, top_k=request.top_k, history=_history_payload(request.history)\n        )
     except GenerationError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:
@@ -137,7 +168,7 @@ async def stream_query_documents(request: QueryRequest):
         raise HTTPException(status_code=422, detail="Question cannot be blank.")
 
     try:
-        matches = search(question, top_k=request.top_k)
+        history = _history_payload(request.history)\n        matches = search(_retrieval_query(question, history), top_k=request.top_k)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Document search failed: {exc}") from exc
 
