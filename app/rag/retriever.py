@@ -84,7 +84,7 @@ def list_sources(user_id: str) -> list[str]:
 def get_source_chunks(
     filename: str, user_id: str, limit: int = 50, offset: int = 0
 ) -> dict:
-    """Return a paginated, account-scoped preview of indexed chunks."""
+    """Return a paginated, account-scoped preview in page/chunk order."""
     if not user_id:
         raise ValueError("A user scope is required for document inspection.")
     if limit < 1 or limit > 100:
@@ -94,32 +94,42 @@ def get_source_chunks(
 
     collection = get_collection()
     where = {"$and": [{"source": filename}, {"user_id": user_id}]}
-    all_records = collection.get(where=where, include=["metadatas"])
-    metadatas = all_records.get("metadatas") or []
-    total = len(metadatas)
+    indexed = collection.get(where=where, include=["metadatas"])
+    ids = indexed.get("ids") or []
+    metadatas = indexed.get("metadatas") or []
+    total = len(ids)
     if total == 0:
         return {"filename": filename, "total_chunks": 0, "pages": [], "chunks": []}
 
-    result = collection.get(
-        where=where,
-        limit=limit,
-        offset=offset,
-        include=["documents", "metadatas"],
-    )
-    chunks = []
-    for document, metadata in zip(
-        result.get("documents") or [], result.get("metadatas") or []
-    ):
+    ordered = []
+    for record_id, metadata in zip(ids, metadatas):
         metadata = metadata or {}
+        ordered.append(((
+            metadata.get("page") if metadata.get("page") is not None else 0,
+            metadata.get("chunk") if metadata.get("chunk") is not None else 0,
+            record_id,
+        ), record_id, metadata))
+    ordered.sort(key=lambda item: item[0])
+    selected = ordered[offset:offset + limit]
+    selected_ids = [item[1] for item in selected]
+    selected_data = collection.get(ids=selected_ids, include=["documents", "metadatas"])
+    content_by_id = {
+        record_id: (document or "", metadata or {})
+        for record_id, document, metadata in zip(
+            selected_data.get("ids") or [],
+            selected_data.get("documents") or [],
+            selected_data.get("metadatas") or [],
+        )
+    }
+    chunks = []
+    for _, record_id, indexed_metadata in selected:
+        document, metadata = content_by_id.get(record_id, ("", indexed_metadata))
+        metadata = metadata or indexed_metadata
         chunks.append({
             "page": metadata.get("page"),
             "chunk": metadata.get("chunk"),
-            "text": document or "",
+            "text": document,
         })
-    chunks.sort(key=lambda item: (
-        item["page"] if item["page"] is not None else 0,
-        item["chunk"] if item["chunk"] is not None else 0,
-    ))
     pages = sorted({
         item.get("page") for item in metadatas if item and item.get("page") is not None
     })
@@ -131,7 +141,6 @@ def get_source_chunks(
         "limit": limit,
         "offset": offset,
     }
-
 
 def delete_source(filename: str, user_id: str) -> int:
     collection = get_collection()
