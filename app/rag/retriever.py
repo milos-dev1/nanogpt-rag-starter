@@ -1,4 +1,4 @@
-"""ChromaDB persistence and similarity search."""
+"""ChromaDB persistence and per-user similarity search."""
 from functools import lru_cache
 from uuid import uuid4
 
@@ -18,59 +18,61 @@ def get_collection():
     )
 
 
-def add_records(records: list[dict]) -> int:
-    """Embed and persist prepared document chunks."""
+def add_records(records: list[dict], user_id: str) -> int:
+    """Embed and persist chunks tagged with their owning account."""
     if not records:
         return 0
-
     texts = [record["text"] for record in records]
     embeddings = embed_texts(texts)
     ids = [str(uuid4()) for _ in records]
-
+    metadatas = []
+    for record in records:
+        metadata = dict(record["metadata"])
+        metadata["user_id"] = user_id
+        metadatas.append(metadata)
     get_collection().add(
         ids=ids,
         documents=texts,
-        metadatas=[record["metadata"] for record in records],
+        metadatas=metadatas,
         embeddings=embeddings,
     )
     return len(records)
 
 
-def search(query: str, top_k: int | None = None) -> list[dict]:
-    """Return the nearest chunks with source metadata and cosine distance."""
+def search(query: str, top_k: int | None = None, user_id: str | None = None) -> list[dict]:
+    """Return nearest chunks belonging only to the requested account."""
+    if not user_id:
+        raise ValueError("A user scope is required for document search.")
     count = top_k or settings.default_top_k
     if count <= 0:
         raise ValueError("top_k must be greater than zero")
-
     collection = get_collection()
     if collection.count() == 0:
         return []
-
     result = collection.query(
         query_embeddings=[embed_query(query)],
         n_results=min(count, collection.count()),
+        where={"user_id": user_id},
         include=["documents", "metadatas", "distances"],
     )
-
-    matches: list[dict] = []
+    matches = []
     documents = result.get("documents", [[]])[0]
     metadatas = result.get("metadatas", [[]])[0]
     distances = result.get("distances", [[]])[0]
-
     for document, metadata, distance in zip(documents, metadatas, distances):
-        matches.append(
-            {
-                "text": document,
-                "metadata": metadata or {},
-                "distance": float(distance),
-            }
-        )
+        matches.append({
+            "text": document,
+            "metadata": metadata or {},
+            "distance": float(distance),
+        })
     return matches
 
 
-def list_sources() -> list[str]:
-    """List unique source filenames currently indexed."""
-    result = get_collection().get(include=["metadatas"])
+def list_sources(user_id: str) -> list[str]:
+    result = get_collection().get(
+        where={"user_id": user_id},
+        include=["metadatas"],
+    )
     names = {
         item.get("source")
         for item in (result.get("metadatas") or [])
@@ -79,10 +81,12 @@ def list_sources() -> list[str]:
     return sorted(names)
 
 
-def delete_source(filename: str) -> int:
-    """Delete all indexed chunks belonging to a source filename."""
+def delete_source(filename: str, user_id: str) -> int:
     collection = get_collection()
-    result = collection.get(where={"source": filename}, include=[])
+    result = collection.get(
+        where={"$and": [{"source": filename}, {"user_id": user_id}]},
+        include=[],
+    )
     ids = result.get("ids", [])
     if ids:
         collection.delete(ids=ids)
