@@ -32,6 +32,8 @@
         <div class="notice" id="uploadNotice" role="status"></div>
         <div class="section-head"><h3>Indexed documents</h3><span class="count" id="docCount">0 files</span></div>
         <div class="docs" id="documents"><div class="empty">Loading documents…</div></div>
+        <div class="section-head"><h3>Saved conversations</h3><button class="secondary" id="newChatBtn" style="padding:5px 9px;font-size:11px">＋ New chat</button></div>
+        <div class="docs" id="conversations"><div class="empty">Loading chats…</div></div>
         <button class="secondary" id="refreshBtn" style="width:100%;margin-top:13px">Refresh list</button>
       </aside>
       <section class="panel chat">
@@ -52,7 +54,7 @@ const $ = (id) => document.getElementById(id);
 const fileInput = $("fileInput");
 let selectedFile = null;
 let busy = false;
-let conversationHistory = []; // Session-only chat history.
+let activeConversationId = null;
 
 function notice(id, message, type = "") {
   const el = $(id); el.textContent = message; el.className = "notice" + (type ? " " + type : "");
