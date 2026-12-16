@@ -9,7 +9,7 @@ A small, practical Retrieval-Augmented Generation (RAG) application using **Nano
 3. Embed chunks locally with Sentence Transformers.
 4. Store vectors and metadata in ChromaDB.
 5. Ask questions in the browser and retrieve relevant passages.
-6. Send retrieved context to NanoGPT and stream answers with source references.
+6. Send retrieved context and recent chat history to NanoGPT; stream answers with source references.\n7. Ask follow-up questions using the previous turns in the current browser session.
 
 ## Stack
 
@@ -52,7 +52,7 @@ The interactive API documentation remains available at http://127.0.0.1:8000/doc
 - `POST /documents` — upload a PDF or TXT file (multipart field: `file`)
 - `GET /documents` — list indexed source filenames
 - `DELETE /documents/{filename}` — remove a source and its indexed chunks
-- `POST /query` — ask a question and receive a complete JSON response (JSON: `{"question":"...","top_k":4}`)\n- `POST /query/stream` — stream answer tokens as server-sent events; the stream begins with a `sources` event and then emits `token`, `done`, or `error` events.
+- `POST /query` — ask a question and receive a complete JSON response (JSON: `{"question":"...","top_k":4}`)\n- `POST /query/stream` — stream answer tokens as server-sent events; the stream begins with a `sources` event and then emits `token`, `done`, or `error` events.\n\nBoth query endpoints accept an optional `history` array of `{\"role\":\"user\"|\"assistant\",\"content\":\"...\"}` messages. The API limits history to 12 messages and 12,000 total characters. The browser keeps the latest six exchanges in memory; clearing the chat or refreshing the page resets it. No conversation history is persisted on the server.
 
 Example query:
 
