@@ -138,15 +138,54 @@ $("uploadBtn").addEventListener("click", async () => {
   finally { button.textContent = "Upload"; button.disabled = !selectedFile; }
 });
 $("refreshBtn").addEventListener("click", refreshDocuments);
-$("clearBtn").addEventListener("click", () => {
-  conversationHistory = [];
+function startNewChat() {
+  activeConversationId = null;
   $("messages").replaceChildren();
   const welcome = document.createElement("div"); welcome.id = "welcome"; welcome.className = "welcome";
   const orb = document.createElement("div"); orb.className = "orb"; orb.textContent = "✳";
   const heading = document.createElement("h3"); heading.textContent = "Your documents, ready to explore";
   const paragraph = document.createElement("p"); paragraph.textContent = "Upload a document, then ask a question. The assistant will search your indexed content before answering.";
   welcome.append(orb, heading, paragraph); $("messages").append(welcome); notice("chatNotice", "");
-});
+  refreshConversations();
+}
+$("clearBtn").addEventListener("click", startNewChat);
+$("newChatBtn").addEventListener("click", startNewChat);
+async function refreshConversations() {
+  try {
+    const data = await api("/conversations");
+    const container = $("conversations"); container.replaceChildren();
+    if (!data.conversations.length) {
+      const empty = document.createElement("div"); empty.className = "empty"; empty.textContent = "No saved chats yet."; container.append(empty); return;
+    }
+    data.conversations.forEach(chat => {
+      const row = document.createElement("div"); row.className = "doc"; row.style.cursor = "pointer";
+      row.style.borderColor = chat.id === activeConversationId ? "var(--accent)" : "#24334a";
+      const label = document.createElement("span"); label.className = "doc-name"; label.textContent = chat.title; label.title = chat.title;
+      const count = document.createElement("span"); count.className = "count"; count.textContent = String(chat.message_count);
+      const remove = document.createElement("button"); remove.className = "danger"; remove.textContent = "×"; remove.title = "Delete conversation";
+      remove.addEventListener("click", async event => {
+        event.stopPropagation();
+        if (!confirm("Delete this conversation permanently?")) return;
+        try {
+          await api("/conversations/" + chat.id, {method:"DELETE"});
+          if (activeConversationId === chat.id) startNewChat();
+          await refreshConversations();
+        } catch (error) { notice("chatNotice", error.message, "error"); }
+      });
+      row.addEventListener("click", () => loadConversation(chat.id));
+      row.append(label, count, remove); container.append(row);
+    });
+  } catch (error) { $("conversations").textContent = "Could not load chats: " + error.message; }
+}
+async function loadConversation(id) {
+  try {
+    const chat = await api("/conversations/" + id);
+    activeConversationId = chat.id; $("messages").replaceChildren();
+    chat.messages.forEach(message => addMessage(message.role, message.content, message.sources || []));
+    if (!chat.messages.length) startNewChat();
+    await refreshConversations(); notice("chatNotice", "");
+  } catch (error) { notice("chatNotice", error.message, "error"); }
+}
 $("chatForm").addEventListener("submit", async event => {
   event.preventDefault();
   const question = $("question").value.trim();
