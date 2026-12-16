@@ -150,7 +150,9 @@ async def query_documents(request: QueryRequest):
         raise HTTPException(status_code=422, detail="Question cannot be blank.")
 
     try:
-        return await answer_question(\n            question, top_k=request.top_k, history=_history_payload(request.history)\n        )
+        return await answer_question(
+            question, top_k=request.top_k, history=_history_payload(request.history)
+        )
     except GenerationError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:
