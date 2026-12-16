@@ -56,7 +56,7 @@ The interactive API documentation remains available at http://127.0.0.1:8000/doc
 ## API
 
 - `GET /` — browser-based document upload and chat interface
-- `GET /health` — public service status
+- `GET /health` — public liveness check\n- `GET /health/ready` — readiness check for the persistent vector store
 - `POST /auth/register` — create an account and sign in
 - `POST /auth/login` — sign in
 - `POST /auth/logout` — end the current session
@@ -121,7 +121,7 @@ Question retrieval now combines two complementary methods:
 - **BM25 keyword search** finds exact terms, names, IDs, and phrases that embeddings can sometimes miss.
 - **Reciprocal Rank Fusion (RRF)** combines both ranked lists without comparing their incompatible raw scores.
 
-Both retrieval paths are filtered by the signed-in user's ID. The lexical index is calculated from that user's stored chunks; no account's text is included in another account's candidate set.
+Both retrieval paths are filtered by the signed-in user's ID. The lexical index is calculated from that user's stored chunks; no account's text is included in another account's candidate set. The current lightweight BM25 implementation reads the signed-in account's chunk corpus for each query, which is simple and dependency-free but can become expensive for accounts with very large collections.
 
 Hybrid retrieval is enabled by default and requires no additional package. To optionally add a second-stage neural reranker, set these values in `.env`:
 
