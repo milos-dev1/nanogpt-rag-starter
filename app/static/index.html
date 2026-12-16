@@ -197,10 +197,18 @@ $("chatForm").addEventListener("submit", async event => {
   let sources = [];
   let receivedAnswer = false;
   try {
+    if (!activeConversationId) {
+      const created = await api("/conversations", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({title: question})
+      });
+      activeConversationId = created.id;
+    }
     const response = await fetch("/query/stream", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({question, history: conversationHistory.slice(-12)})
+      body: JSON.stringify({question, conversation_id: activeConversationId})
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
@@ -241,11 +249,6 @@ $("chatForm").addEventListener("submit", async event => {
     }
     if (buffer.trim()) handleEvent(buffer);
     if (!receivedAnswer) answerBody.textContent = "No answer was returned.";
-    conversationHistory.push(
-      {role: "user", content: question},
-      {role: "assistant", content: answerBody.textContent}
-    );
-    conversationHistory = conversationHistory.slice(-12);
     if (sources.length) {
       const sourceBox = document.createElement("div"); sourceBox.className = "sources";
       const title = document.createElement("strong"); title.textContent = "Retrieved sources";
@@ -259,6 +262,7 @@ $("chatForm").addEventListener("submit", async event => {
       pending.append(sourceBox);
     }
     notice("chatNotice", "");
+    await refreshConversations();
   } catch (error) {
     pending.remove(); addMessage("assistant", "I couldn't complete that request: " + error.message);
     notice("chatNotice", error.message, "error");
@@ -267,7 +271,7 @@ $("chatForm").addEventListener("submit", async event => {
 $("question").addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("chatForm").requestSubmit(); }
 });
-checkHealth(); refreshDocuments();
+checkHealth(); refreshDocuments(); refreshConversations();
 </script>
 </body>
 </html>
