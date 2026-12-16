@@ -1,6 +1,7 @@
 """User account storage and password hashing."""
 import sqlite3
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,8 +21,21 @@ def _connect():
     return db
 
 
+@contextmanager
+def _database():
+    db = _connect()
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def init_auth_db():
-    with _connect() as db:
+    with _database() as db:
         db.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 id TEXT PRIMARY KEY,
@@ -40,7 +54,7 @@ def create_user(email: str, password: str):
     created_at = datetime.now(timezone.utc).isoformat()
     password_hash = _password_hash.hash(password)
     try:
-        with _connect() as db:
+        with _database() as db:
             db.execute(
                 "INSERT INTO users(id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
                 (user_id, normalized, password_hash, created_at),
@@ -51,7 +65,7 @@ def create_user(email: str, password: str):
 
 
 def authenticate_user(email: str, password: str):
-    with _connect() as db:
+    with _database() as db:
         row = db.execute(
             "SELECT id, email, password_hash FROM users WHERE email = ?",
             (email.strip().lower(),),
