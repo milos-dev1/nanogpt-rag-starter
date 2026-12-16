@@ -3,7 +3,7 @@ from app.rag.generator import generate_answer
 from app.rag.retriever import search
 
 
-async def answer_question(question: str, top_k: int | None = None) -> dict:
+async def answer_question(\n    question: str, top_k: int | None = None, history: list[dict[str, str]] | None = None\n) -> dict:
     """Retrieve relevant passages, call NanoGPT, and return source metadata."""
     matches = search(question, top_k=top_k)
     if not matches:
