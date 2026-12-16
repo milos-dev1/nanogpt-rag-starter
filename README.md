@@ -32,8 +32,10 @@ A small, practical Retrieval-Augmented Generation (RAG) application using **Nano
 ## Quick start
 
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
+# CPU-only PyTorch avoids downloading CUDA libraries on CPU machines.
+pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 cp .env.example .env             # Windows: copy .env.example .env
 ```
