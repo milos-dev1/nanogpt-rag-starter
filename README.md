@@ -9,7 +9,7 @@ A small, practical Retrieval-Augmented Generation (RAG) application using **Nano
 3. Embed chunks locally with Sentence Transformers.
 4. Store vectors and metadata in ChromaDB.
 5. Ask questions in the browser and retrieve relevant passages.
-6. Send retrieved context to NanoGPT and display answers with source references.
+6. Send retrieved context to NanoGPT and stream answers with source references.
 
 ## Stack
 
@@ -40,7 +40,7 @@ Open **http://127.0.0.1:8000** for the web interface.
 
 - Upload PDF or TXT files from the Knowledge Base panel.
 - Wait for indexing to finish.
-- Ask questions in the chat panel; answers show the retrieved source filenames and page numbers.
+- Ask questions in the chat panel; answers appear token by token and show the retrieved source filenames and page numbers.
 - Remove documents from the indexed collection using the Remove control.
 
 The interactive API documentation remains available at http://127.0.0.1:8000/docs.
@@ -52,7 +52,7 @@ The interactive API documentation remains available at http://127.0.0.1:8000/doc
 - `POST /documents` — upload a PDF or TXT file (multipart field: `file`)
 - `GET /documents` — list indexed source filenames
 - `DELETE /documents/{filename}` — remove a source and its indexed chunks
-- `POST /query` — ask a question (JSON: `{"question":"...","top_k":4}`)
+- `POST /query` — ask a question and receive a complete JSON response (JSON: `{"question":"...","top_k":4}`)\n- `POST /query/stream` — stream answer tokens as server-sent events; the stream begins with a `sources` event and then emits `token`, `done`, or `error` events.
 
 Example query:
 
