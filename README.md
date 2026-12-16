@@ -11,7 +11,8 @@ A small, practical Retrieval-Augmented Generation (RAG) application using **Nano
 5. Ask questions in the browser and retrieve relevant passages.
 6. Send retrieved context and recent chat history to NanoGPT; stream answers with source references.
 7. Ask follow-up questions using conversation history.
-8. Save and reopen conversations from the browser sidebar using SQLite.\n9. Register an account and keep uploaded documents, vector search, and conversations isolated by account.
+8. Save and reopen conversations from the browser sidebar using SQLite.
+9. Register an account and keep uploaded documents, vector search, and conversations isolated by account.
 
 ## Stack
 
