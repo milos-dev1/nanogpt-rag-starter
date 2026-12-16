@@ -228,6 +228,8 @@ async def stream_query_documents(request: QueryRequest):
                 "Upload a PDF or TXT document first."
             )
             yield f"event: token\ndata: {json.dumps(message)}\n\n"
+            if request.conversation_id:
+                append_exchange(request.conversation_id, question, message, [])
             yield "event: done\ndata: {}\n\n"
             return
 
@@ -242,10 +244,14 @@ async def stream_query_documents(request: QueryRequest):
             )
 
         try:
+            answer_parts = []
             async for token in stream_answer(question, "\n\n".join(context_parts), history):
+                answer_parts.append(token)
                 yield f"event: token\ndata: {json.dumps(token)}\n\n"
+            if request.conversation_id:
+                append_exchange(request.conversation_id, question, "".join(answer_parts), sources)
             yield "event: done\ndata: {}\n\n"
-        except GenerationError as exc:
+        except Exception as exc:
             yield f"event: error\ndata: {json.dumps(str(exc))}\n\n"
 
     return StreamingResponse(
