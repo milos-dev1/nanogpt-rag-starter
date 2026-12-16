@@ -16,7 +16,7 @@ from app.chat_store import (
 from app.rag.generator import GenerationError, stream_answer
 from app.rag.ingestion import SUPPORTED_EXTENSIONS, prepare_chunks
 from app.rag.pipeline import answer_question
-from app.rag.retriever import add_records, delete_source, get_source_chunks, list_sources, search
+from app.rag.retriever import add_records, delete_source, get_collection, get_source_chunks, list_sources, search
 
 router = APIRouter()
 
@@ -123,7 +123,18 @@ def _source_metadata(matches: list[dict]) -> list[dict]:
 
 @router.get("/health")
 async def health():
+    """Liveness check: the web process is responding."""
     return {"status": "ok"}
+
+
+@router.get("/health/ready")
+async def readiness():
+    """Readiness check: the persistent vector store can be opened."""
+    try:
+        get_collection().count()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Vector store is unavailable.") from exc
+    return {"status": "ready"}
 
 
 @router.get("/conversations")
