@@ -76,7 +76,7 @@ def authenticate_user(email: str, password: str):
 
 
 def get_user(user_id: str):
-    with _connect() as db:
+    with _database() as db:
         row = db.execute(
             "SELECT id, email FROM users WHERE id = ?", (user_id,)
         ).fetchone()
