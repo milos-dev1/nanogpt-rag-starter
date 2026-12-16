@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -16,7 +16,7 @@ from app.chat_store import (
 from app.rag.generator import GenerationError, stream_answer
 from app.rag.ingestion import SUPPORTED_EXTENSIONS, prepare_chunks
 from app.rag.pipeline import answer_question
-from app.rag.retriever import add_records, delete_source, list_sources, search
+from app.rag.retriever import add_records, delete_source, get_source_chunks, list_sources, search
 
 router = APIRouter()
 
@@ -215,6 +215,27 @@ async def upload_document(
 @router.get("/documents")
 async def get_documents(user: dict = Depends(require_user)):
     return {"documents": list_sources(user["id"])}
+
+
+@router.get("/documents/{filename}/chunks")
+async def inspect_document_chunks(
+    filename: str,
+    limit: int = Query(default=30, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    user: dict = Depends(require_user),
+):
+    safe_name = Path(filename).name
+    if safe_name != filename:
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+    try:
+        result = get_source_chunks(safe_name, user["id"], limit=limit, offset=offset)
+        if result["total_chunks"] == 0:
+            raise HTTPException(status_code=404, detail="Document not found.")
+        return result
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.delete("/documents/{filename}")
