@@ -68,7 +68,7 @@ def search(query: str, top_k: int | None = None, user_id: str | None = None) -> 
     """Run account-scoped vector + BM25 retrieval, fuse ranks, and optionally rerank."""
     if not user_id:
         raise ValueError("A user scope is required for document search.")
-    count = top_k or settings.default_top_k
+    count = settings.default_top_k if top_k is None else top_k
     if count <= 0:
         raise ValueError("top_k must be greater than zero")
 
