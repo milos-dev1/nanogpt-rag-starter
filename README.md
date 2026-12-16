@@ -82,6 +82,7 @@ See `.env.example`. The NanoGPT endpoint is configurable because account-specifi
 - Embeddings run locally; no separate embedding API key is needed.
 - ChromaDB persists data in `CHROMA_PERSIST_DIR`.
 - Uploaded files are stored under `UPLOAD_DIR`; do not commit private documents.
+- Saved conversations are stored in SQLite at `CONVERSATION_DB_PATH`; the default `data/` directory is ignored by Git.
 - The web interface is served by FastAPI from `app/static/index.html`; it requires no separate frontend build or Node.js installation.
 - This starter is intended for local development. Add authentication, upload limits, malware scanning, tenant isolation, and production observability before exposing it publicly.
 - Never commit your real `.env` file or API keys.
@@ -91,6 +92,7 @@ See `.env.example`. The NanoGPT endpoint is configurable because account-specifi
 ```
 app/
   api/routes.py
+  chat_store.py
   rag/
     chunking.py
     embeddings.py
