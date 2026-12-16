@@ -18,7 +18,7 @@ def _chat_completions_url() -> str:
     return f"{base}/chat/completions"
 
 
-def _payload(question: str, context: str, *, stream: bool = False) -> dict:
+def _payload(question: str, context: str, history: list[dict[str, str]] | None = None, *, stream: bool = False) -> dict:
     messages = [
         {
             "role": "system",
@@ -62,7 +62,9 @@ def _headers() -> dict:
     }
 
 
-async def generate_answer(\n    question: str, context: str, history: list[dict[str, str]] | None = None\n) -> str:
+async def generate_answer(
+    question: str, context: str, history: list[dict[str, str]] | None = None
+) -> str:
     """Ask NanoGPT to answer using retrieved context."""
     try:
         async with httpx.AsyncClient(timeout=90.0) as client:
@@ -83,7 +85,9 @@ async def generate_answer(\n    question: str, context: str, history: list[dict[
         raise GenerationError(f"NanoGPT request failed: {exc}") from exc
 
 
-async def stream_answer(\n    question: str, context: str, history: list[dict[str, str]] | None = None\n) -> AsyncIterator[str]:
+async def stream_answer(
+    question: str, context: str, history: list[dict[str, str]] | None = None
+) -> AsyncIterator[str]:
     """Yield incremental text tokens from NanoGPT's OpenAI-compatible SSE API."""
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, read=180.0)) as client:
