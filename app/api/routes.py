@@ -1,14 +1,16 @@
 """FastAPI endpoints for document ingestion and RAG questions."""
+import json
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.rag.generator import GenerationError
+from app.rag.generator import GenerationError, stream_answer
 from app.rag.ingestion import SUPPORTED_EXTENSIONS, prepare_chunks
 from app.rag.pipeline import answer_question
-from app.rag.retriever import add_records, delete_source, list_sources
+from app.rag.retriever import add_records, delete_source, list_sources, search
 
 
 router = APIRouter()
@@ -17,6 +19,19 @@ router = APIRouter()
 class QueryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=10_000)
     top_k: int | None = Field(default=None, ge=1, le=20)
+
+
+def _source_metadata(matches: list[dict]) -> list[dict]:
+    sources = []
+    for match in matches:
+        metadata = match["metadata"]
+        sources.append({
+            "source": metadata.get("source", "unknown"),
+            "page": metadata.get("page"),
+            "chunk": metadata.get("chunk"),
+            "distance": match["distance"],
+        })
+    return sources
 
 
 @router.get("/health")
@@ -112,3 +127,56 @@ async def query_documents(request: QueryRequest):
             status_code=500,
             detail=f"Question answering failed: {exc}",
         ) from exc
+
+
+@router.post("/query/stream")
+async def stream_query_documents(request: QueryRequest):
+    """Stream retrieved sources and generated answer tokens as server-sent events."""
+    question = request.question.strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="Question cannot be blank.")
+
+    try:
+        matches = search(question, top_k=request.top_k)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Document search failed: {exc}") from exc
+
+    sources = _source_metadata(matches)
+
+    async def events():
+        yield f"event: sources\ndata: {json.dumps(sources)}\n\n"
+        if not matches:
+            message = (
+                "I couldn't find any indexed document content. "
+                "Upload a PDF or TXT document first."
+            )
+            yield f"event: token\ndata: {json.dumps(message)}\n\n"
+            yield "event: done\ndata: {}\n\n"
+            return
+
+        context_parts = []
+        for index, match in enumerate(matches, start=1):
+            metadata = match["metadata"]
+            source = metadata.get("source", "unknown")
+            page = metadata.get("page")
+            page_label = f", page {page}" if page is not None else ""
+            context_parts.append(
+                f"[Source {index}: {source}{page_label}]\n{match['text']}"
+            )
+
+        try:
+            async for token in stream_answer(question, "\n\n".join(context_parts)):
+                yield f"event: token\ndata: {json.dumps(token)}\n\n"
+            yield "event: done\ndata: {}\n\n"
+        except GenerationError as exc:
+            yield f"event: error\ndata: {json.dumps(str(exc))}\n\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
+    )
