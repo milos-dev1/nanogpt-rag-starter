@@ -52,6 +52,7 @@ const $ = (id) => document.getElementById(id);
 const fileInput = $("fileInput");
 let selectedFile = null;
 let busy = false;
+let conversationHistory = []; // Session-only chat history.
 
 function notice(id, message, type = "") {
   const el = $(id); el.textContent = message; el.className = "notice" + (type ? " " + type : "");
@@ -136,6 +137,7 @@ $("uploadBtn").addEventListener("click", async () => {
 });
 $("refreshBtn").addEventListener("click", refreshDocuments);
 $("clearBtn").addEventListener("click", () => {
+  conversationHistory = [];
   $("messages").replaceChildren();
   const welcome = document.createElement("div"); welcome.id = "welcome"; welcome.className = "welcome";
   const orb = document.createElement("div"); orb.className = "orb"; orb.textContent = "✳";
@@ -157,7 +159,7 @@ $("chatForm").addEventListener("submit", async event => {
     const response = await fetch("/query/stream", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({question})
+      body: JSON.stringify({question, history: conversationHistory.slice(-12)})
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
@@ -198,6 +200,11 @@ $("chatForm").addEventListener("submit", async event => {
     }
     if (buffer.trim()) handleEvent(buffer);
     if (!receivedAnswer) answerBody.textContent = "No answer was returned.";
+    conversationHistory.push(
+      {role: "user", content: question},
+      {role: "assistant", content: answerBody.textContent}
+    );
+    conversationHistory = conversationHistory.slice(-12);
     if (sources.length) {
       const sourceBox = document.createElement("div"); sourceBox.className = "sources";
       const title = document.createElement("strong"); title.textContent = "Retrieved sources";
