@@ -99,9 +99,9 @@ In the Knowledge Base panel, select **Chunks** beside a document to inspect the 
 Create a labelled dataset based on documents uploaded to your account. Copy `eval/questions.example.json` to `eval/questions.json`, replace the sample questions and filenames with facts from your own files, then find your account UUID from `GET /auth/me` while signed in. The evaluation script uses that UUID to run account-scoped hybrid searches; it does not call NanoGPT or score answer generation.
 
 ```bash
-python scripts/evaluate_retrieval.py \\
-  --user-id YOUR_ACCOUNT_UUID \\
-  --dataset eval/questions.json \\
+python scripts/evaluate_retrieval.py \
+  --user-id YOUR_ACCOUNT_UUID \
+  --dataset eval/questions.json \
   --top-k 4
 ```
 
