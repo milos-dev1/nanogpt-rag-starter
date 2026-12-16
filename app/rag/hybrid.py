@@ -8,7 +8,7 @@ import re
 from collections import Counter
 
 
-_TOKEN_RE = re.compile(r"\\w+", re.UNICODE)
+_TOKEN_RE = re.compile(r"\w+", re.UNICODE)
 
 
 def tokenize(text: str) -> list[str]:
