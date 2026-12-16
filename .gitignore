@@ -14,3 +14,5 @@ uploads/
 data/
 # Keep real evaluation questions private; commit only the example template.
 eval/questions.json
+
+eval/rag-report.json
