@@ -49,7 +49,7 @@ def _retrieval_query(question: str, history: list[dict[str, str]]) -> str:
     ][-3:]
     if not previous_questions:
         return question
-    return "\\n".join(previous_questions + [question])[-2_000:]
+    return "\n".join(previous_questions + [question])[-2_000:]
 
 
 def _source_metadata(matches: list[dict]) -> list[dict]:
