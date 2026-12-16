@@ -22,7 +22,8 @@ A small, practical Retrieval-Augmented Generation (RAG) application using **Nano
 - NanoGPT OpenAI-compatible chat completions API
 - Sentence Transformers (local embeddings)
 - ChromaDB (persistent local vector store)
-- PyMuPDF (PDF text extraction)\n- Argon2 password hashing and signed, HTTP-only session cookies
+- PyMuPDF (PDF text extraction)
+- Argon2 password hashing and signed, HTTP-only session cookies
 
 ## Quick start
 
@@ -51,7 +52,11 @@ The interactive API documentation remains available at http://127.0.0.1:8000/doc
 ## API
 
 - `GET /` — browser-based document upload and chat interface
-- `GET /health` — public service status\n- `POST /auth/register` — create an account and sign in\n- `POST /auth/login` — sign in\n- `POST /auth/logout` — end the current session\n- `GET /auth/me` — return the current account
+- `GET /health` — public service status
+- `POST /auth/register` — create an account and sign in
+- `POST /auth/login` — sign in
+- `POST /auth/logout` — end the current session
+- `GET /auth/me` — return the current account
 - `GET /conversations` — list saved conversations
 - `POST /conversations` — create a conversation (JSON: `{"title":"My chat"}`)
 - `GET /conversations/{id}` — load a conversation and its messages
@@ -74,6 +79,16 @@ curl -X POST http://127.0.0.1:8000/query \
 
 The query response includes the generated answer and retrieved source metadata.
 
+## Authentication and account isolation
+
+The browser uses a signed session cookie named `nanogpt_session`. Passwords are hashed with Argon2; plain-text passwords are never stored. Conversation records are owned by a user ID, uploaded files are stored in a user-specific directory, and every ChromaDB insert/search/list/delete operation applies the current user ID as a metadata filter. Protected APIs return HTTP 401 when no valid session is present.
+
+Account registration is currently open to anyone who can reach the app. This starter does not yet include email verification, password reset, login throttling, administrator controls, or account deletion. Do not expose it publicly as a production service until those controls, HTTPS, backups, monitoring, and a production deployment review are in place.
+
+For deployment, set `SESSION_SECRET_KEY` to a long random secret (for example, generate one with `openssl rand -hex 32`) and set `SESSION_COOKIE_SECURE=true` when serving over HTTPS. The default secret and non-secure cookie setting are for local development only.
+
+Existing conversations and ChromaDB chunks created before account isolation have no owner ID and are intentionally not visible to newly registered accounts. Re-upload legacy documents after upgrading if you need them in an account. Back up `data/`, `uploads/`, and `vector_db/` before upgrading.
+
 ## Configuration
 
 See `.env.example`. The NanoGPT endpoint is configurable because account-specific API base URLs and model names can vary. The app appends `/chat/completions` to `NANOGPT_BASE_URL` unless that URL already ends with it.
@@ -85,7 +100,7 @@ See `.env.example`. The NanoGPT endpoint is configurable because account-specifi
 - Uploaded files are stored under `UPLOAD_DIR`; do not commit private documents.
 - Saved conversations are stored in SQLite at `CONVERSATION_DB_PATH`; the default `data/` directory is ignored by Git.
 - The web interface is served by FastAPI from `app/static/index.html`; it requires no separate frontend build or Node.js installation.
-- This starter is intended for local development. Add authentication, upload limits, malware scanning, tenant isolation, and production observability before exposing it publicly.
+- This starter is intended for local development. Add email verification, password reset, login throttling, malware scanning, account lifecycle controls, and production observability before exposing it publicly.
 - Never commit your real `.env` file or API keys.
 
 ## Project layout
