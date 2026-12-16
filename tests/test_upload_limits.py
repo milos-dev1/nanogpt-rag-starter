@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 from fastapi import HTTPException
 
@@ -17,22 +19,20 @@ class FakeUpload:
         return chunk
 
 
-@pytest.mark.asyncio
-async def test_upload_reader_accepts_file_at_limit():
+def test_upload_reader_accepts_file_at_limit():
     upload = FakeUpload(b"12345678")
 
-    result = await _read_upload_limited(upload, max_bytes=8)
+    result = asyncio.run(_read_upload_limited(upload, max_bytes=8))
 
     assert result == b"12345678"
     assert upload.bytes_read == 8
 
 
-@pytest.mark.asyncio
-async def test_upload_reader_stops_after_first_byte_over_limit():
+def test_upload_reader_stops_after_first_byte_over_limit():
     upload = FakeUpload(b"123456789-more-data")
 
     with pytest.raises(HTTPException) as error:
-        await _read_upload_limited(upload, max_bytes=8)
+        asyncio.run(_read_upload_limited(upload, max_bytes=8))
 
     assert error.value.status_code == 413
     assert upload.bytes_read == 9
