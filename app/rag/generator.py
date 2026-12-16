@@ -1,4 +1,7 @@
 """NanoGPT chat-completions client."""
+import json
+from collections.abc import AsyncIterator
+
 import httpx
 
 from app.config import settings
@@ -15,16 +18,11 @@ def _chat_completions_url() -> str:
     return f"{base}/chat/completions"
 
 
-async def generate_answer(question: str, context: str) -> str:
-    """Ask the configured NanoGPT model to answer using retrieved context."""
-    if not settings.nanogpt_api_key:
-        raise GenerationError("NANOGPT_API_KEY is not configured")
-    if not settings.nanogpt_model:
-        raise GenerationError("NANOGPT_MODEL is not configured")
-
-    payload = {
+def _payload(question: str, context: str, *, stream: bool = False) -> dict:
+    return {
         "model": settings.nanogpt_model,
         "temperature": 0.2,
+        "stream": stream,
         "messages": [
             {
                 "role": "system",
@@ -48,17 +46,26 @@ async def generate_answer(question: str, context: str) -> str:
         ],
     }
 
-    headers = {
+
+def _headers() -> dict:
+    if not settings.nanogpt_api_key:
+        raise GenerationError("NANOGPT_API_KEY is not configured")
+    if not settings.nanogpt_model:
+        raise GenerationError("NANOGPT_MODEL is not configured")
+    return {
         "Authorization": f"Bearer {settings.nanogpt_api_key}",
         "Content-Type": "application/json",
     }
 
+
+async def generate_answer(question: str, context: str) -> str:
+    """Ask NanoGPT to answer using retrieved context."""
     try:
         async with httpx.AsyncClient(timeout=90.0) as client:
             response = await client.post(
                 _chat_completions_url(),
-                headers=headers,
-                json=payload,
+                headers=_headers(),
+                json=_payload(question, context),
             )
             response.raise_for_status()
             data = response.json()
@@ -70,3 +77,42 @@ async def generate_answer(question: str, context: str) -> str:
         raise
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
         raise GenerationError(f"NanoGPT request failed: {exc}") from exc
+
+
+async def stream_answer(question: str, context: str) -> AsyncIterator[str]:
+    """Yield incremental text tokens from NanoGPT's OpenAI-compatible SSE API."""
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, read=180.0)) as client:
+            async with client.stream(
+                "POST",
+                _chat_completions_url(),
+                headers=_headers(),
+                json=_payload(question, context, stream=True),
+            ) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+                    raw = line[5:].strip()
+                    if raw == "[DONE]":
+                        break
+                    try:
+                        event = json.loads(raw)
+                        choices = event.get("choices") or []
+                        if not choices:
+                            continue
+                        delta = choices[0].get("delta") or {}
+                        token = delta.get("content")
+                        if isinstance(token, str) and token:
+                            yield token
+                    except (json.JSONDecodeError, AttributeError, TypeError, IndexError):
+                        continue
+    except GenerationError:
+        raise
+    except httpx.HTTPStatusError as exc:
+        detail = exc.response.text[:500]
+        raise GenerationError(
+            f"NanoGPT returned HTTP {exc.response.status_code}: {detail}"
+        ) from exc
+    except httpx.HTTPError as exc:
+        raise GenerationError(f"NanoGPT streaming request failed: {exc}") from exc
