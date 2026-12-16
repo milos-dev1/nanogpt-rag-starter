@@ -72,7 +72,11 @@ Both query endpoints accept an optional `history` array of `{"role":"user"|"assi
 Example query:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/query \
+curl -c cookies.txt -X POST http://127.0.0.1:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"you@example.com","password":"your-account-password"}'
+
+curl -b cookies.txt -X POST http://127.0.0.1:8000/query \
   -H "Content-Type: application/json" \
   -d '{"question":"What does the document say about deployment?","top_k":4}'
 ```
