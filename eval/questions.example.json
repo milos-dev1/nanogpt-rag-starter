@@ -1,0 +1,10 @@
+[
+  {
+    "question": "What is the refund period?",
+    "expected_sources": ["replace-with-your-policy.pdf"]
+  },
+  {
+    "question": "Which steps are required before deployment?",
+    "expected_sources": ["replace-with-your-deployment-guide.txt"]
+  }
+]
