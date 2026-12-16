@@ -3,8 +3,15 @@
 .venv
 __pycache__
 .pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
 .env
 vector_db
 uploads
+data
 tests
+eval/questions.json
 *.pyc
+*.log
