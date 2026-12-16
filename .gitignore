@@ -16,3 +16,4 @@ data/
 eval/questions.json
 
 eval/rag-report.json
+eval/rag-questions.json
