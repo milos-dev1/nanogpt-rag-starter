@@ -34,7 +34,7 @@ pip install -r requirements.txt
 cp .env.example .env             # Windows: copy .env.example .env
 ```
 
-Edit `.env` and set your NanoGPT API key, base URL, and model. Then start the application:
+Edit `.env` and set your NanoGPT API key, base URL, and model. Replace `SESSION_SECRET_KEY` with a long random value even for a private deployment; keep `SESSION_COOKIE_SECURE=false` only for local HTTP development. Then start the application:
 
 ```bash
 uvicorn app.main:app --reload
