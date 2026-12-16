@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     chroma_persist_dir: Path = Path("./vector_db")
     collection_name: str = "documents"
     upload_dir: Path = Path("./uploads")
+    conversation_db_path: Path = Path("./data/conversations.sqlite3")
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
 
     chunk_size: int = Field(default=900, gt=0)
