@@ -6,13 +6,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# PyMuPDF wheels are available for common Linux architectures.
+# PyMuPDF and sentence-transformers wheels are installed from requirements.
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
-RUN mkdir -p /app/vector_db /app/uploads
+# Persistent data directories are writable by the unprivileged runtime user.
+RUN useradd --create-home --uid 10001 appuser \
+    && mkdir -p /app/vector_db /app/uploads /app/data \
+    && chown -R appuser:appuser /app
+USER appuser
 
 EXPOSE 8000
 
