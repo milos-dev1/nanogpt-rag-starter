@@ -1,5 +1,6 @@
 """Authenticated FastAPI endpoints for document ingestion and RAG chat."""
 import json
+import logging
 from pathlib import Path
 from typing import Literal
 
@@ -16,9 +17,10 @@ from app.chat_store import (
 from app.rag.generator import GenerationError, stream_answer
 from app.rag.ingestion import SUPPORTED_EXTENSIONS, prepare_chunks
 from app.rag.pipeline import answer_question
-from app.rag.retriever import add_records, delete_source, get_collection, get_source_chunks, list_sources, search
+from app.rag.retriever import delete_source, get_collection, get_source_chunks, list_sources, replace_source, search
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class AuthRequest(BaseModel):
@@ -41,6 +43,24 @@ class QueryRequest(BaseModel):
     history: list[ChatMessage] = Field(default_factory=list, max_length=12)
     conversation_id: str | None = Field(default=None, min_length=36, max_length=36)
 
+
+
+async def _read_upload_limited(file: UploadFile, max_bytes: int) -> bytes:
+    """Read an upload in bounded chunks and stop at max_bytes + 1."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(min(64 * 1024, max_bytes + 1 - total))
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds the {max_bytes // (1024 * 1024)} MB upload limit.",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 def require_user(request: Request) -> dict:
     user_id = request.session.get("user_id")
@@ -193,10 +213,8 @@ async def upload_document(
     suffix = Path(filename).suffix.lower()
     if not filename or suffix not in SUPPORTED_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Only PDF and TXT files are supported.")
-    content = await file.read()
     max_bytes = settings.max_upload_mb * 1024 * 1024
-    if len(content) > max_bytes:
-        raise HTTPException(status_code=413, detail=f"File exceeds the {settings.max_upload_mb} MB upload limit.")
+    content = await _read_upload_limited(file, max_bytes)
     if not content:
         raise HTTPException(status_code=400, detail="The uploaded file is empty.")
     try:
@@ -206,8 +224,7 @@ async def upload_document(
         user_upload_dir = settings.upload_dir / user["id"]
         user_upload_dir.mkdir(parents=True, exist_ok=True)
         (user_upload_dir / filename).write_bytes(content)
-        delete_source(filename, user["id"])
-        chunk_count = add_records(records, user["id"])
+        chunk_count = replace_source(records, user["id"], filename)
         return {
             "filename": filename,
             "chunks_indexed": chunk_count,
@@ -218,7 +235,8 @@ async def upload_document(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Document indexing failed: {exc}") from exc
+        logger.exception("Document indexing failed for %s", filename)
+        raise HTTPException(status_code=500, detail="Document indexing failed. Check the server logs.") from exc
     finally:
         await file.close()
 
@@ -285,8 +303,9 @@ async def query_documents(
         raise
     except GenerationError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Question answering failed: {exc}") from exc
+    except Exception:
+        logger.exception("Question answering failed for user %s", user["id"])
+        raise HTTPException(status_code=500, detail="Question answering failed. Check the server logs.")
 
 
 @router.post("/query/stream")
