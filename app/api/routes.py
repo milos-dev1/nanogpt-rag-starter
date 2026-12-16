@@ -325,8 +325,9 @@ async def stream_query_documents(
         )
     except HTTPException:
         raise
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Document search failed: {exc}") from exc
+    except Exception:
+        logger.exception("Document search failed for user %s", user["id"])
+        raise HTTPException(status_code=500, detail="Document search failed. Check the server logs.")
     sources = _source_metadata(matches)
 
     async def events():
