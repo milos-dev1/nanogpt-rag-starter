@@ -13,6 +13,8 @@ A small, practical Retrieval-Augmented Generation (RAG) application using **Nano
 7. Ask follow-up questions using conversation history.
 8. Save and reopen conversations from the browser sidebar using SQLite.
 9. Register an account and keep uploaded documents, vector search, and conversations isolated by account.
+10. Inspect extracted chunks from each indexed document.
+11. Evaluate retrieval quality using a labelled question set and Hit Rate@k / MRR@k.
 
 ## Stack
 
@@ -63,6 +65,7 @@ The interactive API documentation remains available at http://127.0.0.1:8000/doc
 - `DELETE /conversations/{id}` — permanently delete a conversation
 - `POST /documents` — upload a PDF or TXT file (multipart field: `file`)
 - `GET /documents` — list indexed source filenames
+- `GET /documents/{filename}/chunks?limit=30&offset=0` — inspect paginated extracted chunks and page metadata (account-scoped)
 - `DELETE /documents/{filename}` — remove a source and its indexed chunks
 - `POST /query` — ask a question and receive a complete JSON response (JSON: `{"question":"...","top_k":4}`)
 - `POST /query/stream` — stream answer tokens as server-sent events; the stream begins with a `sources` event and then emits `token`, `done`, or `error` events. Include `conversation_id` to load and save history automatically.
@@ -82,6 +85,31 @@ curl -b cookies.txt -X POST http://127.0.0.1:8000/query \
 ```
 
 The query response includes the generated answer and retrieved source metadata.
+
+## Inspecting document chunks
+
+In the Knowledge Base panel, select **Chunks** beside a document to inspect the exact text stored in the vector index, including its page and chunk number. The preview is paginated (30 chunks by default; API limit 1–100) and is filtered by the signed-in account.
+
+## Retrieval evaluation
+
+Create a labelled dataset based on documents uploaded to your account. Copy `eval/questions.example.json` to `eval/questions.json`, replace the sample questions and filenames with facts from your own files, then find your account UUID from `GET /auth/me` while signed in. The evaluation script uses that UUID to run account-scoped vector searches; it does not call NanoGPT or score answer generation.
+
+```bash
+python scripts/evaluate_retrieval.py \\
+  --user-id YOUR_ACCOUNT_UUID \\
+  --dataset eval/questions.json \\
+  --top-k 4
+```
+
+Each dataset item must contain a question and one or more expected source filenames:
+
+```json
+[
+  {"question": "What is the refund period?", "expected_sources": ["policy.pdf"]}
+]
+```
+
+**Hit Rate@k** is the fraction of questions for which at least one expected source appears in the top-k results. **MRR@k** is the average reciprocal rank of the first expected source (zero when none is retrieved). Start with 10–20 questions that cover different sections and wording styles; use the scores to compare chunk sizes, overlap, embedding models, and top-k settings. Keep `eval/questions.json` private if it contains internal document details; only the example template is committed.
 
 ## Authentication and account isolation
 
@@ -125,6 +153,8 @@ app/
   config.py
   main.py
 tests/
+scripts/evaluate_retrieval.py
+eval/questions.example.json
 .env.example
 .gitignore
 Dockerfile
