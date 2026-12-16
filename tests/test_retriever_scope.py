@@ -17,6 +17,7 @@ class FakeCollection:
     def query(self, **kwargs):
         self.query_args = kwargs
         return {
+            "ids": [["chunk-1"]],
             "documents": [["private passage"]],
             "metadatas": [[{"source": "private.txt", "user_id": "user-a"}]],
             "distances": [[0.1]],
@@ -25,7 +26,16 @@ class FakeCollection:
     def get(self, **kwargs):
         self.get_args.append(kwargs)
         if kwargs.get("include") == ["metadatas"]:
-            return {"metadatas": [{"source": "private.txt"}]}
+            return {
+                "ids": ["chunk-1"],
+                "metadatas": [{"source": "private.txt", "user_id": "user-a"}],
+            }
+        if kwargs.get("include") == ["documents", "metadatas"]:
+            return {
+                "ids": ["chunk-1"],
+                "documents": ["private passage"],
+                "metadatas": [{"source": "private.txt", "user_id": "user-a"}],
+            }
         return {"ids": ["chunk-1"]}
 
     def delete(self, ids):
