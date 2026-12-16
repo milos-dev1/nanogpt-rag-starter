@@ -101,7 +101,7 @@ def _request_history(request: QueryRequest) -> list[dict[str, str]]:
         conversation = get_conversation(request.conversation_id)
         if conversation is None:
             raise HTTPException(status_code=404, detail="Conversation not found.")
-        stored = [ChatMessage(role=item["role"], content=item["content"]) for item in conversation["messages"][-12:]]
+        stored = [ChatMessage(role=item["role"], content=item["content"][-4_000:]) for item in conversation["messages"][-12:]]
         return _history_payload(stored)
     return _history_payload(request.history)
 
