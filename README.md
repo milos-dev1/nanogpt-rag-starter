@@ -11,7 +11,7 @@ A small, practical Retrieval-Augmented Generation (RAG) application using **Nano
 5. Ask questions in the browser and retrieve relevant passages.
 6. Send retrieved context and recent chat history to NanoGPT; stream answers with source references.
 7. Ask follow-up questions using conversation history.
-8. Save and reopen conversations from the browser sidebar using SQLite.
+8. Save and reopen conversations from the browser sidebar using SQLite.\n9. Register an account and keep uploaded documents, vector search, and conversations isolated by account.
 
 ## Stack
 
@@ -21,7 +21,7 @@ A small, practical Retrieval-Augmented Generation (RAG) application using **Nano
 - NanoGPT OpenAI-compatible chat completions API
 - Sentence Transformers (local embeddings)
 - ChromaDB (persistent local vector store)
-- PyMuPDF (PDF text extraction)
+- PyMuPDF (PDF text extraction)\n- Argon2 password hashing and signed, HTTP-only session cookies
 
 ## Quick start
 
@@ -38,7 +38,7 @@ Edit `.env` and set your NanoGPT API key, base URL, and model. Then start the ap
 uvicorn app.main:app --reload
 ```
 
-Open **http://127.0.0.1:8000** for the web interface.
+Open **http://127.0.0.1:8000** for the web interface. Create an account on the sign-in screen (passwords must be at least 10 characters).
 
 - Upload PDF or TXT files from the Knowledge Base panel.
 - Wait for indexing to finish.
@@ -50,7 +50,7 @@ The interactive API documentation remains available at http://127.0.0.1:8000/doc
 ## API
 
 - `GET /` — browser-based document upload and chat interface
-- `GET /health` — service status
+- `GET /health` — public service status\n- `POST /auth/register` — create an account and sign in\n- `POST /auth/login` — sign in\n- `POST /auth/logout` — end the current session\n- `GET /auth/me` — return the current account
 - `GET /conversations` — list saved conversations
 - `POST /conversations` — create a conversation (JSON: `{"title":"My chat"}`)
 - `GET /conversations/{id}` — load a conversation and its messages
