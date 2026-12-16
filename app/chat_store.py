@@ -2,6 +2,7 @@
 import json
 import sqlite3
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -22,8 +23,21 @@ def _connect() -> sqlite3.Connection:
     return connection
 
 
+@contextmanager
+def _database():
+    db = _connect()
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def init_db() -> None:
-    with _connect() as db:
+    with _database() as db:
         db.execute("""
             CREATE TABLE IF NOT EXISTS conversations (
                 id TEXT PRIMARY KEY,
@@ -53,7 +67,7 @@ def create_conversation(title: str = "New chat") -> dict[str, str]:
     conversation_id = str(uuid.uuid4())
     now = _now()
     clean_title = " ".join(title.split())[:80] or "New chat"
-    with _connect() as db:
+    with _database() as db:
         db.execute(
             "INSERT INTO conversations(id, title, created_at, updated_at) VALUES (?, ?, ?, ?)",
             (conversation_id, clean_title, now, now),
@@ -63,7 +77,7 @@ def create_conversation(title: str = "New chat") -> dict[str, str]:
 
 def list_conversations() -> list[dict[str, str]]:
     init_db()
-    with _connect() as db:
+    with _database() as db:
         rows = db.execute(
             "SELECT c.id, c.title, c.created_at, c.updated_at, "
             "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count "
@@ -74,7 +88,7 @@ def list_conversations() -> list[dict[str, str]]:
 
 def get_conversation(conversation_id: str) -> dict[str, Any] | None:
     init_db()
-    with _connect() as db:
+    with _database() as db:
         conversation = db.execute(
             "SELECT id, title, created_at, updated_at FROM conversations WHERE id = ?",
             (conversation_id,),
@@ -102,8 +116,9 @@ def get_conversation(conversation_id: str) -> dict[str, Any] | None:
 def append_exchange(
     conversation_id: str, question: str, answer: str, sources: list[dict[str, Any]]
 ) -> None:
+    init_db()
     now = _now()
-    with _connect() as db:
+    with _database() as db:
         exists = db.execute(
             "SELECT 1 FROM conversations WHERE id = ?", (conversation_id,)
         ).fetchone()
@@ -127,6 +142,6 @@ def append_exchange(
 
 def delete_conversation(conversation_id: str) -> bool:
     init_db()
-    with _connect() as db:
+    with _database() as db:
         cursor = db.execute("DELETE FROM conversations WHERE id = ?", (conversation_id,))
         return cursor.rowcount > 0
