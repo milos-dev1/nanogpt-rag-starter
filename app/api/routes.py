@@ -213,11 +213,11 @@ async def upload_document(
     suffix = Path(filename).suffix.lower()
     if not filename or suffix not in SUPPORTED_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Only PDF and TXT files are supported.")
-    max_bytes = settings.max_upload_mb * 1024 * 1024
-    content = await _read_upload_limited(file, max_bytes)
-    if not content:
-        raise HTTPException(status_code=400, detail="The uploaded file is empty.")
     try:
+        max_bytes = settings.max_upload_mb * 1024 * 1024
+        content = await _read_upload_limited(file, max_bytes)
+        if not content:
+            raise HTTPException(status_code=400, detail="The uploaded file is empty.")
         records = prepare_chunks(filename, content)
         if not records:
             raise HTTPException(status_code=422, detail="No extractable text was found in the document.")
@@ -357,8 +357,10 @@ async def stream_query_documents(
                     "".join(answer_parts), sources,
                 )
             yield "event: done\ndata: {}\n\n"
-        except Exception as exc:
-            yield f"event: error\ndata: {json.dumps(str(exc))}\n\n"
+        except Exception:
+            logger.exception("Streaming generation failed for user %s", user["id"])
+            message = "Answer generation failed. Check the server logs."
+            yield f"event: error\ndata: {json.dumps(message)}\n\n"
 
     return StreamingResponse(
         events(),
