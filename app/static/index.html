@@ -14,14 +14,25 @@
     button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;font-weight:700;transition:.15s}button:disabled{opacity:.5;cursor:wait}.primary{background:var(--accent);color:#101522}.primary:hover{filter:brightness(1.08)}.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}.danger{background:transparent;color:var(--danger);padding:5px 8px;font-size:12px}
     .upload-row{display:flex;gap:10px;align-items:center;margin-top:12px}.filename{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.section-head{display:flex;align-items:center;justify-content:space-between;margin:25px 0 12px}.section-head h3{font-size:13px;margin:0;color:#cbd6e7}.count{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:2px 8px}.docs{display:grid;gap:8px}.doc{display:flex;align-items:center;gap:9px;padding:10px 11px;background:#111a2a;border:1px solid #24334a;border-radius:10px;min-width:0}.doc-icon{color:var(--accent2)}.doc-name{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}.empty{font-size:13px;color:var(--muted);padding:12px 2px}
     .chat{min-height:680px;display:flex;flex-direction:column}.chat-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--line)}.chat-head p{font-size:12px;color:var(--muted);margin:3px 0 0}.messages{flex:1;display:flex;flex-direction:column;gap:15px;padding:20px 2px;min-height:420px;max-height:620px;overflow:auto}.welcome{margin:auto;text-align:center;max-width:430px;padding:35px 15px}.welcome .orb{width:54px;height:54px;margin:0 auto 16px;border-radius:17px;background:linear-gradient(135deg,#8b9cff,#6de0c0);display:grid;place-items:center;color:#101522;font-size:25px;font-weight:900}.welcome h3{font-size:20px;margin:0 0 7px}.welcome p{font-size:13px;color:var(--muted);margin:0}.message{max-width:88%;padding:13px 15px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}.message.user{align-self:flex-end;background:#34466a;border:1px solid #50658d}.message.assistant{align-self:flex-start;background:#111a2a;border:1px solid #2a3850}.message-label{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent2);font-weight:800;margin-bottom:5px}.sources{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}.source{margin-top:5px}.composer{border-top:1px solid var(--line);padding-top:16px}.compose-row{display:flex;gap:10px;align-items:flex-end}.compose-row textarea{flex:1;resize:vertical;min-height:48px;max-height:150px;background:#101827;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:13px;font:inherit;outline:none}.compose-row textarea:focus{border-color:var(--accent)}.compose-note{font-size:11px;color:var(--muted);margin:8px 2px 0}.notice{font-size:12px;min-height:18px;margin-top:10px;color:var(--muted)}.notice.error{color:var(--danger)}.notice.success{color:var(--accent2)}
+    .auth-shell{min-height:100vh;display:grid;place-items:center;padding:24px}.auth-card{width:min(100%,430px);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:0 18px 55px #0003}.auth-card h1{margin:5px 0 8px}.auth-card p{color:var(--muted);font-size:13px}.auth-card label{display:block;font-size:12px;color:var(--muted);margin:16px 0 6px}.auth-card input{width:100%;background:#101827;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit}.auth-actions{display:flex;gap:10px;align-items:center;margin-top:20px}.auth-actions button{flex:1}.auth-switch{background:none;color:var(--accent);padding:8px}.user-actions{display:flex;align-items:center;gap:10px}.user-email{font-size:12px;color:var(--muted)}[hidden]{display:none!important}
     @media(max-width:820px){.layout{grid-template-columns:1fr}.chat{min-height:570px}.messages{min-height:330px}.top{align-items:flex-start;flex-direction:column}.status{align-self:flex-start}}
   </style>
 </head>
 <body>
-  <main class="shell">
+  <section class="auth-shell" id="authScreen">
+    <form class="auth-card" id="authForm">
+      <div class="eyebrow">Private workspace</div><h1 id="authTitle">Welcome back</h1>
+      <p id="authDescription">Sign in to access your documents and saved conversations.</p>
+      <label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="email" required maxlength="254">
+      <label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" required minlength="10" maxlength="128">
+      <div class="auth-actions"><button class="primary" id="authSubmit" type="submit">Sign in</button><button class="auth-switch" id="authToggle" type="button">Create account</button></div>
+      <div class="notice" id="authNotice" role="status"></div>
+    </form>
+  </section>
+  <main class="shell" id="appShell" hidden>
     <header class="top">
       <div><div class="eyebrow">Retrieval augmented generation</div><h1>NanoGPT RAG Studio</h1><p class="sub">Upload your knowledge. Ask questions grounded in your documents.</p></div>
-      <div class="status" id="apiStatus">Checking API</div>
+      <div class="user-actions"><span class="user-email" id="userEmail"></span><button class="secondary" id="logoutBtn">Log out</button><div class="status" id="apiStatus">Checking API</div></div>
     </header>
     <div class="layout">
       <aside class="panel">
@@ -270,7 +281,57 @@ $("chatForm").addEventListener("submit", async event => {
 $("question").addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("chatForm").requestSubmit(); }
 });
-checkHealth(); refreshDocuments(); refreshConversations();
+let authMode = "login";
+function setAuthMode(mode) {
+  authMode = mode;
+  $("authTitle").textContent = mode === "login" ? "Welcome back" : "Create your account";
+  $("authDescription").textContent = mode === "login"
+    ? "Sign in to access your private documents and saved conversations."
+    : "Create an account. Your documents and conversations will be private to you.";
+  $("authSubmit").textContent = mode === "login" ? "Sign in" : "Create account";
+  $("authToggle").textContent = mode === "login" ? "Create account" : "I already have an account";
+  $("authPassword").autocomplete = mode === "login" ? "current-password" : "new-password";
+  notice("authNotice", "");
+}
+$("authToggle").addEventListener("click", () => setAuthMode(authMode === "login" ? "register" : "login"));
+$("authForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  $("authSubmit").disabled = true;
+  notice("authNotice", authMode === "login" ? "Signing in…" : "Creating account…");
+  try {
+    await api(authMode === "login" ? "/auth/login" : "/auth/register", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({email:$("authEmail").value.trim(), password:$("authPassword").value})
+    });
+    $("authPassword").value = "";
+    await bootApp();
+  } catch (error) {
+    notice("authNotice", error.message, "error");
+  } finally { $("authSubmit").disabled = false; }
+});
+$("logoutBtn").addEventListener("click", async () => {
+  try { await api("/auth/logout", {method:"POST"}); }
+  finally {
+    $("appShell").hidden = true;
+    $("authScreen").hidden = false;
+    $("authPassword").value = "";
+    setAuthMode("login");
+  }
+});
+async function bootApp() {
+  try {
+    const data = await api("/auth/me");
+    $("userEmail").textContent = data.user.email;
+    $("authScreen").hidden = true;
+    $("appShell").hidden = false;
+    checkHealth(); refreshDocuments(); refreshConversations();
+  } catch {
+    $("appShell").hidden = true;
+    $("authScreen").hidden = false;
+  }
+}
+bootApp();
 </script>
 </body>
 </html>
