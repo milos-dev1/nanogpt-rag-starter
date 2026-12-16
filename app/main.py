@@ -24,7 +24,7 @@ app = FastAPI(
     description=(
         "Multi-user RAG application with private accounts, documents, and conversations."
     ),
-    version="0.4.0",
+    version="0.5.0",
     lifespan=lifespan,
 )
 
