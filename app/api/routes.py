@@ -168,7 +168,8 @@ async def stream_query_documents(request: QueryRequest):
         raise HTTPException(status_code=422, detail="Question cannot be blank.")
 
     try:
-        history = _history_payload(request.history)\n        matches = search(_retrieval_query(question, history), top_k=request.top_k)
+        history = _history_payload(request.history)
+        matches = search(_retrieval_query(question, history), top_k=request.top_k)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Document search failed: {exc}") from exc
 
@@ -196,7 +197,7 @@ async def stream_query_documents(request: QueryRequest):
             )
 
         try:
-            async for token in stream_answer(question, "\n\n".join(context_parts)):
+            async for token in stream_answer(question, "\n\n".join(context_parts), history):
                 yield f"event: token\ndata: {json.dumps(token)}\n\n"
             yield "event: done\ndata: {}\n\n"
         except GenerationError as exc:
