@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     collection_name: str = "documents"
     upload_dir: Path = Path("./uploads")
     conversation_db_path: Path = Path("./data/conversations.sqlite3")
+    session_secret_key: str = "change-this-secret-before-deployment"
+    session_cookie_secure: bool = False
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
 
     chunk_size: int = Field(default=900, gt=0)
