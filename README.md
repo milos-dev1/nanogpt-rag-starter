@@ -60,7 +60,8 @@ The interactive API documentation remains available at http://127.0.0.1:8000/doc
 ## API
 
 - `GET /` — browser-based document upload and chat interface
-- `GET /health` — public liveness check\n- `GET /health/ready` — readiness check for the persistent vector store
+- `GET /health` — public liveness check
+- `GET /health/ready` — readiness check for the persistent vector store
 - `POST /auth/register` — create an account and sign in
 - `POST /auth/login` — sign in
 - `POST /auth/logout` — end the current session
@@ -200,7 +201,9 @@ See `.env.example`. The NanoGPT endpoint is configurable because account-specifi
 - Saved conversations are stored in SQLite at `CONVERSATION_DB_PATH`; the default `data/` directory is ignored by Git.
 - The web interface is served by FastAPI from `app/static/index.html`; it requires no separate frontend build or Node.js installation.
 - This starter is intended for local development. Add email verification, password reset, login throttling, malware scanning, account lifecycle controls, and production observability before exposing it publicly.
-- Never commit your real `.env` file or API keys.\n- The current app is a single-instance starter: in-memory reranker caching and local SQLite/Chroma storage are not a distributed multi-replica architecture.\n- Rate limiting, email verification, password reset, audit logging, malware scanning, and a production secrets manager remain deployment hardening tasks.
+- Never commit your real `.env` file or API keys.
+- The current app is a single-instance starter: in-memory reranker caching and local SQLite/Chroma storage are not a distributed multi-replica architecture.
+- Rate limiting, email verification, password reset, audit logging, malware scanning, and a production secrets manager remain deployment hardening tasks.
 
 ## Project layout
 
