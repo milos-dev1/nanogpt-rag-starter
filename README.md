@@ -15,6 +15,8 @@ A small, practical Retrieval-Augmented Generation (RAG) application using **Nano
 9. Register an account and keep uploaded documents, vector search, and conversations isolated by account.
 10. Inspect extracted chunks from each indexed document.
 11. Evaluate retrieval quality using a labelled question set and Hit Rate@k / MRR@k.
+12. Combine vector similarity with BM25 keyword search using Reciprocal Rank Fusion (RRF).
+13. Optionally rerank hybrid candidates with a local CrossEncoder model.
 
 ## Stack
 
@@ -92,7 +94,7 @@ In the Knowledge Base panel, select **Chunks** beside a document to inspect the 
 
 ## Retrieval evaluation
 
-Create a labelled dataset based on documents uploaded to your account. Copy `eval/questions.example.json` to `eval/questions.json`, replace the sample questions and filenames with facts from your own files, then find your account UUID from `GET /auth/me` while signed in. The evaluation script uses that UUID to run account-scoped vector searches; it does not call NanoGPT or score answer generation.
+Create a labelled dataset based on documents uploaded to your account. Copy `eval/questions.example.json` to `eval/questions.json`, replace the sample questions and filenames with facts from your own files, then find your account UUID from `GET /auth/me` while signed in. The evaluation script uses that UUID to run account-scoped hybrid searches; it does not call NanoGPT or score answer generation.
 
 ```bash
 python scripts/evaluate_retrieval.py \\
@@ -110,6 +112,23 @@ Each dataset item must contain a question and one or more expected source filena
 ```
 
 **Hit Rate@k** is the fraction of questions for which at least one expected source appears in the top-k results. **MRR@k** is the average reciprocal rank of the first expected source (zero when none is retrieved). Start with 10–20 questions that cover different sections and wording styles; use the scores to compare chunk sizes, overlap, embedding models, and top-k settings. Keep `eval/questions.json` private if it contains internal document details; only the example template is committed.
+
+## Hybrid search and reranking
+
+Question retrieval now combines two complementary methods:
+
+- **Vector search** finds semantically related passages, even when the wording differs.
+- **BM25 keyword search** finds exact terms, names, IDs, and phrases that embeddings can sometimes miss.
+- **Reciprocal Rank Fusion (RRF)** combines both ranked lists without comparing their incompatible raw scores.
+
+Both retrieval paths are filtered by the signed-in user's ID. The lexical index is calculated from that user's stored chunks; no account's text is included in another account's candidate set.
+
+Hybrid retrieval is enabled by default and requires no additional package. To optionally add a second-stage neural reranker, set these values in `.env`:
+
+    RERANKER_ENABLED=true
+    RERANKER_MODEL=cross-encoder/ms-marco-MiniLM-L-6-v2
+
+The CrossEncoder model is downloaded the first time a query uses it and runs on CPU. The first reranked query can therefore be slower, and model files require additional disk space and RAM. Keep `RERANKER_ENABLED=false` on smaller machines until you want to test the quality/latency trade-off. Changing retrieval settings does not require re-uploading documents.
 
 ## Authentication and account isolation
 
@@ -149,6 +168,7 @@ app/
     ingestion.py
     pipeline.py
     retriever.py
+    hybrid.py
   static/index.html
   config.py
   main.py
