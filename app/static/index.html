@@ -298,13 +298,17 @@ $("chatForm").addEventListener("submit", async event => {
     };
     while (!completed) {
       const {value, done} = await reader.read();
-      if (done) break;
+      if (done) {
+        buffer += decoder.decode();
+        break;
+      }
       buffer += decoder.decode(value, {stream:true}).replace(/\r\n/g, "\n");
       const blocks = buffer.split("\n\n");
       buffer = blocks.pop() || "";
       for (const block of blocks) handleEvent(block);
     }
     if (buffer.trim()) handleEvent(buffer);
+    if (!completed) throw new Error("The answer stream ended before completion.");
     if (!receivedAnswer) answerBody.textContent = "No answer was returned.";
     if (sources.length) {
       const sourceBox = document.createElement("div"); sourceBox.className = "sources";
