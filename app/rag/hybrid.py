@@ -8,7 +8,7 @@ import re
 from collections import Counter
 
 
-_TOKEN_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
+_TOKEN_RE = re.compile(r"\\w+", re.UNICODE)
 
 
 def tokenize(text: str) -> list[str]:
@@ -76,7 +76,12 @@ def reciprocal_rank_fusion(
             scores[record_id] = scores.get(record_id, 0.0) + (
                 1.0 / (rrf_k + rank)
             )
-            records[record_id] = {**records.get(record_id, {}), **record}
+            previous = records.get(record_id, {})
+            merged = {**previous, **record}
+            # Preserve vector metadata when lexical search has no value.
+            if record.get("distance") is None and previous.get("distance") is not None:
+                merged["distance"] = previous["distance"]
+            records[record_id] = merged
 
     ordered_ids = sorted(scores, key=lambda item: (-scores[item], item))
     return [
