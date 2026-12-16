@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     chunk_size: int = Field(default=900, gt=0)
     chunk_overlap: int = Field(default=150, ge=0)
     default_top_k: int = Field(default=4, gt=0)
+    reranker_enabled: bool = False
+    reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     max_upload_mb: int = Field(default=20, gt=0)
 
     @field_validator("chunk_overlap")
