@@ -6,6 +6,7 @@ import chromadb
 
 from app.config import settings
 from app.rag.embeddings import embed_query, embed_texts
+from app.rag.hybrid import bm25_rank, reciprocal_rank_fusion
 
 
 @lru_cache(maxsize=1)
@@ -39,33 +40,91 @@ def add_records(records: list[dict], user_id: str) -> int:
     return len(records)
 
 
+def _rerank(query: str, candidates: list[dict]) -> list[dict]:
+    """Optionally apply a local CrossEncoder reranker on CPU."""
+    if not settings.reranker_enabled or not candidates:
+        return candidates
+
+    model = _get_reranker()
+    pairs = [(query, item["text"]) for item in candidates]
+    scores = model.predict(pairs, show_progress_bar=False)
+    reranked = [
+        {**item, "rerank_score": float(score)}
+        for item, score in zip(candidates, scores)
+    ]
+    reranked.sort(key=lambda item: -item["rerank_score"])
+    return reranked
+
+
+@lru_cache(maxsize=1)
+def _get_reranker():
+    """Load the optional cross-encoder once; keep inference on CPU."""
+    from sentence_transformers import CrossEncoder
+
+    return CrossEncoder(settings.reranker_model, device="cpu")
+
+
 def search(query: str, top_k: int | None = None, user_id: str | None = None) -> list[dict]:
-    """Return nearest chunks belonging only to the requested account."""
+    """Run account-scoped vector + BM25 retrieval, fuse ranks, and optionally rerank."""
     if not user_id:
         raise ValueError("A user scope is required for document search.")
     count = top_k or settings.default_top_k
     if count <= 0:
         raise ValueError("top_k must be greater than zero")
+
     collection = get_collection()
-    if collection.count() == 0:
+    collection_size = collection.count()
+    if collection_size == 0:
         return []
-    result = collection.query(
+
+    candidate_count = min(max(count * 4, count), 40, collection_size)
+    vector_result = collection.query(
         query_embeddings=[embed_query(query)],
-        n_results=min(count, collection.count()),
+        n_results=candidate_count,
         where={"user_id": user_id},
         include=["documents", "metadatas", "distances"],
     )
-    matches = []
-    documents = result.get("documents", [[]])[0]
-    metadatas = result.get("metadatas", [[]])[0]
-    distances = result.get("distances", [[]])[0]
-    for document, metadata, distance in zip(documents, metadatas, distances):
-        matches.append({
+
+    vector_ranked = []
+    vector_ids = (vector_result.get("ids") or [[]])[0]
+    vector_documents = (vector_result.get("documents") or [[]])[0]
+    vector_metadatas = (vector_result.get("metadatas") or [[]])[0]
+    vector_distances = (vector_result.get("distances") or [[]])[0]
+    for record_id, document, metadata, distance in zip(
+        vector_ids, vector_documents, vector_metadatas, vector_distances
+    ):
+        vector_ranked.append({
+            "id": record_id,
             "text": document,
             "metadata": metadata or {},
             "distance": float(distance),
         })
-    return matches
+
+    # Chroma's where filter keeps this lexical corpus isolated to the caller.
+    lexical_result = collection.get(
+        where={"user_id": user_id},
+        include=["documents", "metadatas"],
+    )
+    lexical_records = [
+        {
+            "id": record_id,
+            "text": document or "",
+            "metadata": metadata or {},
+            "distance": None,
+        }
+        for record_id, document, metadata in zip(
+            lexical_result.get("ids") or [],
+            lexical_result.get("documents") or [],
+            lexical_result.get("metadatas") or [],
+        )
+    ]
+    lexical_ranked = bm25_rank(query, lexical_records, candidate_count)
+    fused = reciprocal_rank_fusion(
+        [vector_ranked, lexical_ranked],
+        limit=candidate_count,
+    )
+    reranked = _rerank(query, fused)
+    return reranked[:count]
 
 
 def list_sources(user_id: str) -> list[str]:
