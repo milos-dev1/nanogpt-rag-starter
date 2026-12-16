@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 
 from app.api.routes import router
+from app.chat_store import init_db
 
 
 app = FastAPI(
@@ -17,6 +18,11 @@ app = FastAPI(
 )
 
 app.include_router(router)
+
+
+@app.on_event("startup")
+async def initialize_chat_storage():
+    init_db()
 
 
 @app.get("/", include_in_schema=False)
