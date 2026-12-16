@@ -177,7 +177,7 @@ The container runs as an unprivileged user. The readiness endpoint checks that t
 
 ## Continuous integration
 
-GitHub Actions runs the pytest suite on pushes to `main` and pull requests targeting `main`. The workflow installs the pinned dependency ranges from `requirements.txt` and runs `pytest -q`. A green CI run is the minimum regression gate; it does not replace testing the application with your own NanoGPT credentials, real PDFs, and persistent data.
+GitHub Actions runs the pytest suite on pushes to `main`, pull requests targeting `main`, and manual runs from the Actions tab (`CI` → `Run workflow`). The workflow installs CPU-only PyTorch followed by the dependencies in `requirements.txt`, then runs `python -m pytest -q`. A green CI run is the minimum regression gate; it does not replace testing the application with your own NanoGPT credentials, real PDFs, and persistent data.
 
 ## Authentication and account isolation
 
@@ -223,6 +223,7 @@ app/
   static/index.html
   config.py
   main.py
+docs/LEARNING_GUIDE.md
 tests/
 scripts/evaluate_retrieval.py
 eval/questions.example.json
@@ -230,4 +231,5 @@ eval/questions.example.json
 .gitignore
 Dockerfile
 requirements.txt
+pytest.ini
 ```
