@@ -174,6 +174,8 @@ To run the end-to-end benchmark, remember that it makes real NanoGPT API calls a
 
 ## 6. Test strategy
 
+GitHub Actions runs the active `.github/workflows/verification.yml` workflow on pushes and pull requests. The older `ci.yml` workflow is manually disabled in repository settings; the replacement workflow sets `PYTHONPATH=.` explicitly so the `app` and `scripts` packages are importable during test collection.
+
 Run tests from the repository root:
 
 ~~~bash
