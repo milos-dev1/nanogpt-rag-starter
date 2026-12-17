@@ -20,6 +20,19 @@ A small, practical Retrieval-Augmented Generation (RAG) application using **Nano
 12. Combine vector similarity with BM25 keyword search using Reciprocal Rank Fusion (RRF).
 13. Optionally rerank hybrid candidates with a local CrossEncoder model.
 
+## How to study this repository
+
+The codebase has grown beyond the first RAG demo. For a guided learning path, start with [the learning guide](docs/LEARNING_GUIDE.md), then trace one request through these files:
+
+1. `app/api/routes.py` — upload and question API boundaries.
+2. `app/rag/ingestion.py` and `app/rag/chunking.py` — file extraction and chunk creation.
+3. `app/rag/embeddings.py` and `app/rag/retriever.py` — vector representation and account-scoped search.
+4. `app/rag/hybrid.py` — lexical/vector rank fusion.
+5. `app/rag/pipeline.py` and `app/rag/generator.py` — evidence assembly and NanoGPT generation.
+6. `tests/` and `scripts/` — behavior checks and retrieval evaluation.
+
+Change one setting at a time (chunk size, top-k, hybrid search, or reranking), run the same evaluation dataset, and compare the retrieved passages. This is a better learning exercise than changing several parts at once.
+
 ## Stack
 
 - Python 3.11+
