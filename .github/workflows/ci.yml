@@ -31,4 +31,5 @@ jobs:
       - name: Run tests
         env:
           SESSION_SECRET_KEY: ci-only-session-secret-not-for-production
+          PYTHONPATH: .
         run: python -m pytest -q
